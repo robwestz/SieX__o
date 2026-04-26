@@ -1,0 +1,5 @@
+# SiE_Xo Graphify - Development Dependencies
+watchdog>=3.0.0
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+plotly>=5.17.0

@@ -1,0 +1,82 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1777231010974,
+  "projectRoot": "C:\\Virtuell hd\\SiE_Xo",
+  "techStack": {
+    "languages": [],
+    "frameworks": [],
+    "packageManager": null,
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": null,
+    "lintCommand": null,
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "graphify-5": {
+      "path": "graphify-5",
+      "purpose": null,
+      "fileCount": 8,
+      "lastAccessed": 1777231010791,
+      "keyFiles": [
+        "AGENTS.md",
+        "ARCHITECTURE.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "pyproject.toml"
+      ]
+    },
+    "SiE_Xo": {
+      "path": "SiE_Xo",
+      "purpose": null,
+      "fileCount": 15,
+      "lastAccessed": 1777231010793,
+      "keyFiles": [
+        "BACOWR_System_Specification.md",
+        "cli.py",
+        "docker-compose.yml",
+        "Dockerfile",
+        "e2e_proof.py"
+      ]
+    },
+    "graphify-5\\docs": {
+      "path": "graphify-5\\docs",
+      "purpose": "Documentation",
+      "fileCount": 2,
+      "lastAccessed": 1777231010796,
+      "keyFiles": [
+        "logo-icon.svg",
+        "logo-text.svg"
+      ]
+    },
+    "SiE_Xo\\api": {
+      "path": "SiE_Xo\\api",
+      "purpose": "API routes",
+      "fileCount": 8,
+      "lastAccessed": 1777231010799,
+      "keyFiles": [
+        "ab_routes.py",
+        "audit_routes.py",
+        "auth.py"
+      ]
+    }
+  },
+  "hotPaths": [],
+  "userDirectives": []
+}

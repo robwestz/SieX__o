@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(git remote)",
+      "Exec(git status)",
+      "Exec(git init)",
+      "Exec(git add)",
+      "Exec(git submodule)",
+      "Exec(rm)",
+      "Exec(cp)",
+      "Exec(mkdir)",
+      "Exec(git commit)"
+    ]
+  }
+}
