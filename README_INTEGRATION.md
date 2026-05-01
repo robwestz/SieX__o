@@ -1,3 +1,8 @@
+# Moved
+
+This file's canonical location is now [`docs/references/README_INTEGRATION.md`](docs/references/README_INTEGRATION.md).
+
+<!-- original content preserved below for git history only -->
 # SiE_Xo + GraphifyLabs: Enterprise Knowledge Graph Intelligence
 
 **Status:** 85% Complete + Graphify Integration Ready

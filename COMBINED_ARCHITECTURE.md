@@ -1,3 +1,8 @@
+# Moved
+
+This file's canonical location is now [`docs/references/COMBINED_ARCHITECTURE.md`](docs/references/COMBINED_ARCHITECTURE.md).
+
+<!-- original content preserved below for git history only -->
 # SiE_Xo + GraphifyLabs: Kombinerad Arkitektur
 
 ## Vision: Enterprise Knowledge Graph Intelligence
