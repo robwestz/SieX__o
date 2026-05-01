@@ -1,0 +1,218 @@
+schema_version: 1
+
+domains:
+
+  # ── Active domains ─────────────────────────────────────────────────────────
+
+  - name: knowledge-graph
+    status: active-green
+    paths:
+      - sie_x_graphify/
+    depends_on:
+      - semantic-extraction
+    external_deps:
+      - graphify-5  # vendored read-only
+    tests: tests/
+    notes: "92 LOC, 2 tests passing; conflict — sie_x_graphify/core/semantic_engine.py should be deleted (see conflict_points)"
+
+  - name: semantic-extraction
+    status: active-substantial
+    paths:
+      - core/
+    depends_on: []
+    external_deps:
+      - torch
+      - faiss-cpu
+      - spacy
+      - sentence-transformers
+    tests: null
+    notes: "Full engine in core/engine.py; no tests in tests/ yet"
+
+  - name: transformers
+    status: active-partial
+    paths:
+      - transformers/
+    depends_on:
+      - semantic-extraction
+    external_deps: []
+    tests: null
+    notes: "base.py/loader.py/readability_transformer.py present; seo/legal/medical/financial/creative only as .pyc — restore or remove source"
+
+  - name: adapters
+    status: active-substantial
+    paths:
+      - adapters/
+    depends_on:
+      - semantic-extraction
+    external_deps: []
+    tests: null
+    notes: "base, writer, content_writer implemented"
+
+  - name: rest-api
+    status: active-substantial
+    paths:
+      - api/
+    depends_on:
+      - semantic-extraction
+      - adapters
+    external_deps:
+      - fastapi
+    tests: null
+    notes: "routes, middleware, auth, minimal_server, ab_routes, audit_routes present; conflict — sie_x_graphify/api/ should be retired (see conflict_points)"
+
+  - name: multilingual
+    status: active-partial
+    paths:
+      - multilingual/
+      - cross_lingual/
+    depends_on:
+      - semantic-extraction
+    external_deps:
+      - spacy
+    tests: null
+    notes: "100+ language extraction; partial implementation"
+
+  - name: sdk
+    status: active-partial
+    paths:
+      - sdk/python/
+    depends_on:
+      - rest-api
+    external_deps: []
+    tests: null
+    notes: "cli.py, runner.py, __main__.py at root also belong here; conflict — sie_x_graphify/api/unified_client.py should be folded in (see conflict_points)"
+
+  # ── Scaffold domains ────────────────────────────────────────────────────────
+
+  - name: federated-learning
+    status: scaffold
+    paths:
+      - federated/
+    depends_on:
+      - semantic-extraction
+    external_deps: []
+    tests: null
+    notes: "needs target use case before any implementation"
+
+  - name: automl
+    status: scaffold
+    paths:
+      - automl/
+      - training/
+    depends_on:
+      - semantic-extraction
+    external_deps: []
+    tests: null
+    notes: "scaffold only; active-learning stub in training/"
+
+  - name: explainability
+    status: scaffold
+    paths:
+      - explainability/
+    depends_on:
+      - semantic-extraction
+    external_deps: []
+    tests: null
+    notes: "XAI utilities; scaffold only"
+
+  - name: orchestration
+    status: scaffold
+    paths:
+      - orchestration/
+    depends_on:
+      - semantic-extraction
+      - rest-api
+    external_deps:
+      - langchain
+    tests: null
+    notes: "langchain integration sketch; scaffold only"
+
+  - name: plugins
+    status: scaffold
+    paths:
+      - plugins/
+      - agents/
+    depends_on: []
+    external_deps: []
+    tests: null
+    notes: "empty placeholders; no implementation yet"
+
+  - name: export
+    status: scaffold
+    paths:
+      - export/
+    depends_on:
+      - adapters
+    external_deps: []
+    tests: null
+    notes: "export format support; scaffold only"
+
+  - name: streaming
+    status: scaffold
+    paths:
+      - streaming/
+    depends_on:
+      - semantic-extraction
+    external_deps:
+      - kafka-python
+    tests: null
+    notes: "Kafka not wired; scaffold only"
+
+  - name: ab-testing
+    status: scaffold
+    paths:
+      - testing/
+    depends_on:
+      - rest-api
+    external_deps: []
+    tests: null
+    notes: "partial — api/ab_routes.py exists; testing/ framework scaffold"
+
+# ── Cross-cutting concerns (not domains — enter via Providers only) ──────────
+
+cross_cutting:
+
+  - name: observability
+    paths:
+      - monitoring/
+      - audit/
+      - health/
+
+  - name: cache
+    paths:
+      - cache/
+
+  - name: chunking
+    paths:
+      - chunking/
+
+# ── Conflict points requiring Robin's decision ───────────────────────────────
+
+conflict_points:
+
+  - pair:
+      - sie_x_graphify/core/semantic_engine.py
+      - core/engine.py
+    recommendation: >
+      Delete sie_x_graphify/core/semantic_engine.py (~700-line demo scaffold).
+      Have sie_x_graphify depend on core/engine.py (the real SiE-X v3.0 engine).
+
+  - pair:
+      - sie_x_graphify/api/fastapi_server.py
+      - api/routes.py + api/minimal_server.py
+    recommendation: >
+      Keep root api/. Retire sie_x_graphify/api/fastapi_server.py.
+
+  - pair:
+      - sie_x_graphify/api/unified_client.py
+      - sdk/python/sie_x_sdk.py
+    recommendation: >
+      Keep sdk/python/. Fold any knowledge-graph helpers into a new
+      sdk/python/graph_client.py. Remove unified_client.py.
+
+  - pair:
+      - graph/
+      - sie_x_graphify/
+    recommendation: >
+      Delete root graph/ once any imports from core/engine.py are repointed
+      to sie_x_graphify. graph/__init__.py is essentially empty.

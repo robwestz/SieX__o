@@ -1,0 +1,120 @@
+schema_version: 1
+
+rules:
+  - id: no-edit-graphify-5
+    principle: vendored-readonly
+    check_type: structural-test
+    tool: custom-script
+    pattern: "graphify-5/**"
+    violation_message: |
+      WHAT: A file inside graphify-5/ was written or edited.
+      WHY: graphify-5/ is a vendored read-only snapshot of an upstream open-source
+           project. Editing it creates a silent fork that will break on the next
+           vendor refresh and cannot be upstreamed.
+      HOW: Do NOT edit graphify-5/ files. Instead:
+           1. Open an upstream issue for the bug/change needed.
+           2. Add a wrapper or monkey-patch in sie_x_graphify/ (e.g.
+              sie_x_graphify/core/knowledge_graph.py).
+           3. Document the workaround in docs/references/INTEGRATION_INTERFACE.md.
+      WHERE: Principle — .harness/principles.yml#vendored-readonly
+             Wrapper layer — sie_x_graphify/
+             Integration contract — docs/references/INTEGRATION_INTERFACE.md
+             Vendor source — graphify-5/AGENTS.md
+
+  - id: no-edit-inaktuella
+    principle: inaktuella-frozen
+    check_type: structural-test
+    tool: custom-script
+    pattern: "inaktuella/**"
+    violation_message: |
+      WHAT: A file inside inaktuella/ was written or edited.
+      WHY: inaktuella/ ("obsolete" in Swedish) is frozen pending Robin's deletion
+           review. Any work done here is wasted — the directory will be removed.
+           Editing it also risks accidentally re-coupling dead code with live
+           production paths.
+      HOW: Do NOT write to inaktuella/. If you need historical logic from it,
+           copy only the specific function into the correct live module and add a
+           test. Mark the move with a comment: # ported from inaktuella/<file>.
+      WHERE: Principle — .harness/principles.yml#inaktuella-frozen
+             Live domain map — ARCHITECTURE.md#top-level-layout
+             Owner — Robin Westerlund
+
+  - id: no-tests-copy-additions
+    principle: tdd-discipline
+    check_type: structural-test
+    tool: custom-script
+    pattern: "tests copy/**"
+    violation_message: |
+      WHAT: A new file was created (or an existing file extended) under "tests copy/".
+      WHY: "tests copy/" is a legacy mirror of an earlier test layout. It is NOT
+           wired into CI or pytest discovery. Tests placed here are invisible to
+           the test gate and give false confidence about coverage.
+      HOW: Place all new tests under tests/test_<thing>.py following the naming
+           convention. Run: pytest tests/ -v to confirm discovery.
+           If you moved a test here from tests/, move it back.
+      WHERE: Principle — .harness/principles.yml#tdd-discipline
+             Authoritative test dir — tests/
+             CI config — .github/workflows/ci.yml
+             Cheat-sheet — ARCHITECTURE.md#what-goes-where
+
+  - id: tests-required-for-new-code
+    principle: tdd-discipline
+    check_type: ci
+    tool: pytest
+    pattern: "(core|api|sie_x_graphify|transformers|adapters|multilingual|cross_lingual|sdk)/**/*.py"
+    violation_message: |
+      WHAT: A new production Python file was added under a domain directory
+            without a corresponding test file in tests/test_<thing>.py.
+      WHY: TDD discipline requires the test to exist before (or alongside) the
+           production code. Untested code cannot land on master — it blocks the
+           CI green gate and degrades long-term confidence in the suite.
+      HOW: Before or immediately after adding <module>.py, create
+           tests/test_<module>.py with at least one failing test that covers the
+           public interface. Follow red-green-refactor: test first, then implement.
+      WHERE: Principle — .harness/principles.yml#tdd-discipline
+             Test naming convention — tests/test_<thing>.py
+             CI gate — .github/workflows/ci.yml
+             Run locally — pytest tests/ -v
+
+  - id: forward-only-imports
+    principle: forward-only-deps
+    check_type: lint
+    tool: import-linter
+    pattern: "**/*.py"
+    violation_message: |
+      WHAT: An import was detected that violates the forward-only layer order:
+            types → config → repo → service → runtime → ui.
+      WHY: Back-imports (e.g. a service module importing from api/, or a types
+           module importing from services/) introduce coupling that makes isolated
+           testing impossible and can cause circular import failures at runtime.
+           The layer boundary is the primary defence against architectural decay.
+      HOW: Identify which layer the importing module lives in and which layer the
+           imported symbol lives in. If you need a cross-cutting concern (auth,
+           cache, observability), wire it through the Provider interface in
+           core/contracts.py — do NOT import the concrete implementation directly.
+           See ARCHITECTURE.md#layer-rules for the full ordering.
+      WHERE: Principle — .harness/principles.yml#forward-only-deps
+             Provider interface — core/contracts.py
+             Layer rules — ARCHITECTURE.md#layer-rules
+
+  - id: structured-logging
+    principle: forward-only-deps
+    check_type: lint
+    tool: ruff
+    pattern: "(core|api|sie_x_graphify)/**/*.py"
+    violation_message: |
+      WHAT: A bare print() call was found in core/, api/, or sie_x_graphify/.
+      WHY: print() bypasses the observability layer (monitoring/observability.py,
+           audit/lineage.py). Log lines emitted via print() are invisible to
+           metrics dashboards, structured log aggregators, and the audit trail.
+           They also make output non-deterministic in tests.
+      HOW: Replace print() with the structured logger:
+             from monitoring.observability import get_logger
+             logger = get_logger(__name__)
+             logger.info("message", extra={"key": value})
+           For debug-only output during development, use logger.debug() and
+           ensure it is removed or gated before merging to master.
+      WHERE: Principle — .harness/principles.yml#forward-only-deps
+             Observability module — monitoring/observability.py
+             Audit module — audit/lineage.py
+             Ruff rule to enable — T201 (no print statements)

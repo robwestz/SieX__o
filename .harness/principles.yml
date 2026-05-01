@@ -1,0 +1,109 @@
+schema_version: 1
+
+principles:
+  - id: vendored-readonly
+    what: Never edit any file under graphify-5/; it is a vendored upstream dependency.
+    why: |
+      graphify-5/ is a snapshot of an external open-source project with its own
+      release cycle, license, and test suite. Editing it in-tree creates an invisible
+      fork that will silently diverge on the next vendor update. All fixes must go
+      through the upstream issue tracker and be wrapped in sie_x_graphify/.
+    how_to_check: structural-test
+    examples:
+      good: |
+        # Need to patch a graphify traversal bug?
+        # Add a wrapper in sie_x_graphify/core/knowledge_graph.py instead:
+        from graphify_5.graph import traverse
+        def patched_traverse(graph, **kwargs):
+            kwargs.setdefault("max_depth", 10)
+            return traverse(graph, **kwargs)
+      bad: |
+        # VIOLATION — editing vendored code directly:
+        # graphify-5/graph/traversal.py
+        def traverse(graph, max_depth=5):  # changed default — DO NOT DO THIS
+            ...
+
+  - id: graph-is-source-of-record
+    what: graph.json is the canonical knowledge graph; embeddings and FAISS indexes are derived data only.
+    why: |
+      Allowing writes directly to embeddings or index files creates two sources of
+      truth that can silently diverge. graph.json is human-readable, diffable, and
+      the only authoritative record. All derived stores (FAISS, vector DBs, caches)
+      must be rebuilt from graph.json — never written to independently. See
+      docs/references/INTEGRATION_INTERFACE.md for the rebuild contract.
+    how_to_check: manual-review
+    examples:
+      good: |
+        # Correct: rebuild derived index from graph.json
+        graph = load_json("graph.json")
+        index = faiss_build(graph["embeddings"])
+        index.save("graph.index")
+      bad: |
+        # VIOLATION — writing embeddings without touching graph.json:
+        index = faiss.read_index("graph.index")
+        index.add(new_vectors)       # source of truth not updated
+        index.write_index("graph.index")
+
+  - id: forward-only-deps
+    what: Dependencies flow types → config → repo → service → runtime → ui; no back-imports allowed.
+    why: |
+      Back-imports (e.g. a service importing from the ui layer, or types importing
+      from services) create circular dependency chains that make the system hard to
+      test in isolation and impossible to reason about incrementally. Cross-cutting
+      concerns (auth, cache, observability) must enter through Providers defined in
+      core/contracts.py, not via direct cross-layer imports.
+    how_to_check: import-boundary
+    examples:
+      good: |
+        # core/services/extraction.py — service layer imports from types/config only
+        from core.models import ExtractionResult      # types layer — OK
+        from core.config import Settings              # config layer — OK
+        from core.contracts import CacheProvider      # provider interface — OK
+      bad: |
+        # VIOLATION — service importing from ui (api) layer:
+        # core/services/extraction.py
+        from api.routes import get_current_user       # back-import — DO NOT DO THIS
+
+  - id: tdd-discipline
+    what: Write the failing test first; no untested production code lands on master; tests live in tests/ only.
+    why: |
+      Red-green-refactor is the contractual gate for code quality. Skipping it
+      produces untestable designs and delayed bug discovery. tests copy/ is a
+      legacy mirror frozen for historical reference — extending it bypasses the
+      real test suite and hides coverage gaps. All new tests must live under
+      tests/test_<thing>.py so CI can find and enforce them.
+    how_to_check: structural-test
+    examples:
+      good: |
+        # 1. Write failing test first:
+        # tests/test_keyword_extractor.py
+        def test_extracts_top_keywords():
+            result = extract_keywords("AI is transforming SEO")
+            assert "AI" in result.keywords
+
+        # 2. Then implement:
+        # core/extractors.py
+        def extract_keywords(text): ...
+      bad: |
+        # VIOLATION — test placed in wrong directory:
+        # tests copy/test_keyword_extractor.py   <- wrong directory
+        def test_extracts_top_keywords(): ...
+
+  - id: inaktuella-frozen
+    what: Do not touch any file under inaktuella/; it is marked for deletion pending owner review.
+    why: |
+      inaktuella/ ("obsolete" in Swedish) contains code Robin has flagged for
+      removal but not yet reviewed. Editing it wastes effort on code that will be
+      deleted, and risks re-entangling it with the live codebase. Reading it for
+      historical context is acceptable; any write is not.
+    how_to_check: structural-test
+    examples:
+      good: |
+        # Reading for historical context only (acceptable):
+        # $ git log inaktuella/old_extractor.py
+        # Do NOT import from or write to it.
+      bad: |
+        # VIOLATION — adding or modifying code in the frozen directory:
+        # inaktuella/old_extractor.py
+        def new_helper():   # DO NOT ADD NEW CODE HERE
+            ...

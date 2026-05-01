@@ -1,0 +1,80 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "siex"
+version = "0.2.0"
+description = "SiE-X — Semantic Intelligence Engine + GraphifyLabs knowledge graph integration"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Robin Westerlund" }]
+license = { text = "MIT" }
+
+dependencies = [
+    "networkx>=3.2",
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+graph = [
+    "tree-sitter",
+    "tree-sitter-python",
+]
+extract = [
+    "spacy>=3.7",
+    "sentence-transformers>=2.5",
+    "scikit-learn>=1.4",
+    "torch>=2.2",
+    "faiss-cpu>=1.8",
+    "transformers>=4.40",
+]
+api = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "click>=8.1",
+]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.4",
+    "pre-commit>=3.6",
+]
+
+[project.scripts]
+siex-serve = "sie_x_graphify.main:run"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["sie_x_graphify*"]
+exclude = [
+    "graphify-5*",
+    "tests*",
+    "tests copy*",
+    "inaktuella*",
+    "SiE_Xo*",
+    ".archive*",
+    ".devin*",
+    ".omc*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [
+    "graphify-5",
+    "inaktuella",
+    "tests copy",
+    ".archive",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]

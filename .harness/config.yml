@@ -1,0 +1,18 @@
+schema_version: 1
+project: siex
+description: SiE-X semantic intelligence engine + GraphifyLabs knowledge graph integration
+language: python
+python_version: ">=3.11"
+team_config: agent-first
+maturity:
+  current: 1
+  target: 2
+  notes: |
+    Knowledge layer (AGENTS.md, ARCHITECTURE.md, docs/) is in place.
+    Architecture and enforcement layers being built in this same pass.
+vendored_paths:
+  - graphify-5/
+deprecated_paths:
+  - inaktuella/
+  - "tests copy/"
+last_updated: "2026-04-30"
