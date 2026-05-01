@@ -16,12 +16,13 @@ Example:
     ...     print(f"Chunk {chunk_result['chunk_id']}: {len(chunk_result['keywords'])} keywords")
 """
 
-from typing import AsyncGenerator, Dict, List, Any, Optional
 import asyncio
-from dataclasses import dataclass
 import logging
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass
+from typing import Any
 
-from sie_x.core.models import Keyword, ExtractionOptions
+from sie_x.core.models import Keyword
 from sie_x.core.simple_engine import SimpleExtractionEngine
 
 logger = logging.getLogger(__name__)
@@ -30,20 +31,23 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ChunkConfig:
     """Configuration for text chunking."""
+
     chunk_size: int = 1000  # Words per chunk
-    overlap: int = 100      # Overlap between chunks (words)
+    overlap: int = 100  # Overlap between chunks (words)
     min_chunk_size: int = 200  # Minimum chunk size to process
     strategy: str = "smart"  # 'simple' (word-based) or 'smart' (structure-aware)
 
     def validate(self):
         """Validate chunk configuration."""
         if self.chunk_size < self.min_chunk_size:
-            raise ValueError(f"chunk_size ({self.chunk_size}) must be >= min_chunk_size ({self.min_chunk_size})")
+            raise ValueError(
+                f"chunk_size ({self.chunk_size}) must be >= min_chunk_size ({self.min_chunk_size})"
+            )
         if self.overlap >= self.chunk_size:
             raise ValueError(f"overlap ({self.overlap}) must be < chunk_size ({self.chunk_size})")
         if self.overlap < 0:
             raise ValueError(f"overlap ({self.overlap}) must be >= 0")
-        if self.strategy not in ('simple', 'smart'):
+        if self.strategy not in ("simple", "smart"):
             raise ValueError(f"strategy must be 'simple' or 'smart', got '{self.strategy}'")
 
 
@@ -62,9 +66,9 @@ class StreamingExtractor:
 
     def __init__(
         self,
-        engine: Optional[SimpleExtractionEngine] = None,
-        chunk_config: Optional[ChunkConfig] = None,
-        merge_strategy: str = "weighted"
+        engine: SimpleExtractionEngine | None = None,
+        chunk_config: ChunkConfig | None = None,
+        merge_strategy: str = "weighted",
     ):
         """
         Initialize streaming extractor.
@@ -79,10 +83,12 @@ class StreamingExtractor:
         self.chunk_config.validate()
         self.merge_strategy = merge_strategy
 
-        logger.info(f"StreamingExtractor initialized: chunk_size={self.chunk_config.chunk_size}, "
-                   f"overlap={self.chunk_config.overlap}, merge={merge_strategy}")
+        logger.info(
+            f"StreamingExtractor initialized: chunk_size={self.chunk_config.chunk_size}, "
+            f"overlap={self.chunk_config.overlap}, merge={merge_strategy}"
+        )
 
-    def _split_into_chunks(self, text: str) -> List[Dict[str, Any]]:
+    def _split_into_chunks(self, text: str) -> list[dict[str, Any]]:
         """
         Split text into overlapping chunks.
 
@@ -99,7 +105,7 @@ class StreamingExtractor:
         else:
             return self._simple_chunk(text)
 
-    def _simple_chunk(self, text: str) -> List[Dict[str, Any]]:
+    def _simple_chunk(self, text: str) -> list[dict[str, Any]]:
         """
         Simple word-based chunking (original implementation).
 
@@ -114,14 +120,16 @@ class StreamingExtractor:
 
         if total_words <= self.chunk_config.chunk_size:
             # Text is small enough, return as single chunk
-            return [{
-                'chunk_id': 0,
-                'text': text,
-                'start_word': 0,
-                'end_word': total_words,
-                'is_final': True,
-                'total_chunks': 1
-            }]
+            return [
+                {
+                    "chunk_id": 0,
+                    "text": text,
+                    "start_word": 0,
+                    "end_word": total_words,
+                    "is_final": True,
+                    "total_chunks": 1,
+                }
+            ]
 
         chunks = []
         chunk_id = 0
@@ -132,36 +140,38 @@ class StreamingExtractor:
 
             # Extract chunk words
             chunk_words = words[start:end]
-            chunk_text = ' '.join(chunk_words)
+            chunk_text = " ".join(chunk_words)
 
             # Skip if chunk too small (unless it's the last one)
             if len(chunk_words) < self.chunk_config.min_chunk_size and end < total_words:
                 start = end - self.chunk_config.overlap
                 continue
 
-            chunks.append({
-                'chunk_id': chunk_id,
-                'text': chunk_text,
-                'start_word': start,
-                'end_word': end,
-                'is_final': False,
-                'total_chunks': -1  # Unknown until we finish
-            })
+            chunks.append(
+                {
+                    "chunk_id": chunk_id,
+                    "text": chunk_text,
+                    "start_word": start,
+                    "end_word": end,
+                    "is_final": False,
+                    "total_chunks": -1,  # Unknown until we finish
+                }
+            )
 
             chunk_id += 1
             start = end - self.chunk_config.overlap
 
         # Mark last chunk and set total
         if chunks:
-            chunks[-1]['is_final'] = True
+            chunks[-1]["is_final"] = True
             for chunk in chunks:
-                chunk['total_chunks'] = len(chunks)
+                chunk["total_chunks"] = len(chunks)
 
         logger.info(f"Split text into {len(chunks)} chunks ({total_words} words)")
 
         return chunks
 
-    def _smart_chunk(self, text: str) -> List[Dict[str, Any]]:
+    def _smart_chunk(self, text: str) -> list[dict[str, Any]]:
         """
         Smart structure-aware chunking (respects paragraphs, headers, sentences).
 
@@ -182,18 +192,18 @@ class StreamingExtractor:
         paragraphs = []
         current_para = []
 
-        for line in text.split('\n'):
+        for line in text.split("\n"):
             line_stripped = line.strip()
 
             # Empty line = paragraph boundary
             if not line_stripped:
                 if current_para:
-                    paragraphs.append('\n'.join(current_para))
+                    paragraphs.append("\n".join(current_para))
                     current_para = []
             # Markdown header = new paragraph
-            elif line_stripped.startswith('#'):
+            elif line_stripped.startswith("#"):
                 if current_para:
-                    paragraphs.append('\n'.join(current_para))
+                    paragraphs.append("\n".join(current_para))
                     current_para = []
                 paragraphs.append(line)  # Header as standalone paragraph
             else:
@@ -201,7 +211,7 @@ class StreamingExtractor:
 
         # Add final paragraph
         if current_para:
-            paragraphs.append('\n'.join(current_para))
+            paragraphs.append("\n".join(current_para))
 
         # If no clear paragraph structure, fall back to simple chunking
         if len(paragraphs) <= 1:
@@ -214,14 +224,16 @@ class StreamingExtractor:
 
         # If document is small, return as single chunk
         if total_words <= self.chunk_config.chunk_size:
-            return [{
-                'chunk_id': 0,
-                'text': text,
-                'start_word': 0,
-                'end_word': total_words,
-                'is_final': True,
-                'total_chunks': 1
-            }]
+            return [
+                {
+                    "chunk_id": 0,
+                    "text": text,
+                    "start_word": 0,
+                    "end_word": total_words,
+                    "is_final": True,
+                    "total_chunks": 1,
+                }
+            ]
 
         # Group paragraphs into chunks
         chunks = []
@@ -235,24 +247,28 @@ class StreamingExtractor:
         overlap_paras = []
         overlap_words = 0
 
-        for i, (para, para_words) in enumerate(zip(paragraphs, para_word_counts)):
+        for i, (para, para_words) in enumerate(zip(paragraphs, para_word_counts, strict=False)):
             # If single paragraph exceeds chunk size, split it
             if para_words > self.chunk_config.chunk_size * 1.5:
                 # Flush current chunk if any
                 if current_chunk_paras:
-                    chunk_text = '\n\n'.join(current_chunk_paras)
-                    chunks.append({
-                        'chunk_id': chunk_id,
-                        'text': chunk_text,
-                        'start_word': chunk_start_word,
-                        'end_word': word_position,
-                        'is_final': False,
-                        'total_chunks': -1
-                    })
+                    chunk_text = "\n\n".join(current_chunk_paras)
+                    chunks.append(
+                        {
+                            "chunk_id": chunk_id,
+                            "text": chunk_text,
+                            "start_word": chunk_start_word,
+                            "end_word": word_position,
+                            "is_final": False,
+                            "total_chunks": -1,
+                        }
+                    )
                     chunk_id += 1
 
                     # Calculate overlap for next chunk
-                    overlap_paras = self._get_overlap_paragraphs(current_chunk_paras, para_word_counts)
+                    overlap_paras = self._get_overlap_paragraphs(
+                        current_chunk_paras, para_word_counts
+                    )
                     overlap_words = sum(len(p.split()) for p in overlap_paras)
 
                 # Split the long paragraph by sentences
@@ -271,19 +287,23 @@ class StreamingExtractor:
             elif current_chunk_words + para_words > self.chunk_config.chunk_size:
                 # Create chunk from accumulated paragraphs
                 if current_chunk_paras:
-                    chunk_text = '\n\n'.join(current_chunk_paras)
-                    chunks.append({
-                        'chunk_id': chunk_id,
-                        'text': chunk_text,
-                        'start_word': chunk_start_word,
-                        'end_word': word_position,
-                        'is_final': False,
-                        'total_chunks': -1
-                    })
+                    chunk_text = "\n\n".join(current_chunk_paras)
+                    chunks.append(
+                        {
+                            "chunk_id": chunk_id,
+                            "text": chunk_text,
+                            "start_word": chunk_start_word,
+                            "end_word": word_position,
+                            "is_final": False,
+                            "total_chunks": -1,
+                        }
+                    )
                     chunk_id += 1
 
                     # Calculate overlap for next chunk
-                    overlap_paras = self._get_overlap_paragraphs(current_chunk_paras, para_word_counts)
+                    overlap_paras = self._get_overlap_paragraphs(
+                        current_chunk_paras, para_word_counts
+                    )
                     overlap_words = sum(len(p.split()) for p in overlap_paras)
 
                 # Start new chunk with overlap + current paragraph
@@ -300,31 +320,33 @@ class StreamingExtractor:
 
         # Add final chunk if any paragraphs remain
         if current_chunk_paras:
-            chunk_text = '\n\n'.join(current_chunk_paras)
-            chunks.append({
-                'chunk_id': chunk_id,
-                'text': chunk_text,
-                'start_word': chunk_start_word,
-                'end_word': word_position,
-                'is_final': False,
-                'total_chunks': -1
-            })
+            chunk_text = "\n\n".join(current_chunk_paras)
+            chunks.append(
+                {
+                    "chunk_id": chunk_id,
+                    "text": chunk_text,
+                    "start_word": chunk_start_word,
+                    "end_word": word_position,
+                    "is_final": False,
+                    "total_chunks": -1,
+                }
+            )
 
         # Mark last chunk and set total
         if chunks:
-            chunks[-1]['is_final'] = True
+            chunks[-1]["is_final"] = True
             for chunk in chunks:
-                chunk['total_chunks'] = len(chunks)
+                chunk["total_chunks"] = len(chunks)
 
-        logger.info(f"Smart chunking: {len(chunks)} chunks from {len(paragraphs)} paragraphs ({total_words} words)")
+        logger.info(
+            f"Smart chunking: {len(chunks)} chunks from {len(paragraphs)} paragraphs ({total_words} words)"
+        )
 
         return chunks
 
     def _get_overlap_paragraphs(
-        self,
-        paragraphs: List[str],
-        para_word_counts: List[int]
-    ) -> List[str]:
+        self, paragraphs: list[str], para_word_counts: list[int]
+    ) -> list[str]:
         """
         Get last N paragraphs from previous chunk for overlap.
 
@@ -351,18 +373,15 @@ class StreamingExtractor:
                     words_needed = overlap_target - overlap_words
                     para_words_list = para.split()
                     if len(para_words_list) > words_needed:
-                        partial = ' '.join(para_words_list[-words_needed:])
+                        partial = " ".join(para_words_list[-words_needed:])
                         overlap_paras.insert(0, partial)
                 break
 
         return overlap_paras
 
     def _split_long_paragraph(
-        self,
-        paragraph: str,
-        para_words: int,
-        start_word_pos: int
-    ) -> List[Dict[str, Any]]:
+        self, paragraph: str, para_words: int, start_word_pos: int
+    ) -> list[dict[str, Any]]:
         """
         Split a very long paragraph into sentence-based or word-based chunks.
 
@@ -376,7 +395,8 @@ class StreamingExtractor:
         """
         # Try sentence splitting first
         import re
-        sentences = re.split(r'(?<=[.!?])\s+', paragraph)
+
+        sentences = re.split(r"(?<=[.!?])\s+", paragraph)
 
         if len(sentences) > 1:
             # Use sentence-based chunking
@@ -391,15 +411,17 @@ class StreamingExtractor:
 
                 if current_chunk_words + sentence_words > self.chunk_config.chunk_size:
                     if current_chunk_sentences:
-                        chunk_text = ' '.join(current_chunk_sentences)
-                        chunks.append({
-                            'chunk_id': -1,  # Will be renumbered by caller
-                            'text': chunk_text,
-                            'start_word': chunk_start,
-                            'end_word': word_pos,
-                            'is_final': False,
-                            'total_chunks': -1
-                        })
+                        chunk_text = " ".join(current_chunk_sentences)
+                        chunks.append(
+                            {
+                                "chunk_id": -1,  # Will be renumbered by caller
+                                "text": chunk_text,
+                                "start_word": chunk_start,
+                                "end_word": word_pos,
+                                "is_final": False,
+                                "total_chunks": -1,
+                            }
+                        )
 
                     current_chunk_sentences = [sentence]
                     current_chunk_words = sentence_words
@@ -412,15 +434,17 @@ class StreamingExtractor:
 
             # Add final sentence chunk
             if current_chunk_sentences:
-                chunk_text = ' '.join(current_chunk_sentences)
-                chunks.append({
-                    'chunk_id': -1,
-                    'text': chunk_text,
-                    'start_word': chunk_start,
-                    'end_word': word_pos,
-                    'is_final': False,
-                    'total_chunks': -1
-                })
+                chunk_text = " ".join(current_chunk_sentences)
+                chunks.append(
+                    {
+                        "chunk_id": -1,
+                        "text": chunk_text,
+                        "start_word": chunk_start,
+                        "end_word": word_pos,
+                        "is_final": False,
+                        "total_chunks": -1,
+                    }
+                )
 
             return chunks
 
@@ -434,28 +458,26 @@ class StreamingExtractor:
             while start < len(words):
                 end = min(start + self.chunk_config.chunk_size, len(words))
                 chunk_words = words[start:end]
-                chunk_text = ' '.join(chunk_words)
+                chunk_text = " ".join(chunk_words)
 
-                chunks.append({
-                    'chunk_id': -1,
-                    'text': chunk_text,
-                    'start_word': word_pos + start,
-                    'end_word': word_pos + end,
-                    'is_final': False,
-                    'total_chunks': -1
-                })
+                chunks.append(
+                    {
+                        "chunk_id": -1,
+                        "text": chunk_text,
+                        "start_word": word_pos + start,
+                        "end_word": word_pos + end,
+                        "is_final": False,
+                        "total_chunks": -1,
+                    }
+                )
 
                 start = end - self.chunk_config.overlap
 
             return chunks
 
     async def extract_stream(
-        self,
-        text: str,
-        top_k: int = 10,
-        min_confidence: float = 0.3,
-        merge_final: bool = True
-    ) -> AsyncGenerator[Dict[str, Any], None]:
+        self, text: str, top_k: int = 10, min_confidence: float = 0.3, merge_final: bool = True
+    ) -> AsyncGenerator[dict[str, Any], None]:
         """
         Stream keyword extraction results chunk by chunk.
 
@@ -475,14 +497,12 @@ class StreamingExtractor:
             - metadata: Chunk metadata
         """
         chunks = self._split_into_chunks(text)
-        all_keywords: List[List[Keyword]] = []
+        all_keywords: list[list[Keyword]] = []
 
         for i, chunk_info in enumerate(chunks):
             # Extract keywords for this chunk
             chunk_keywords = self.engine.extract(
-                text=chunk_info['text'],
-                top_k=top_k,
-                min_confidence=min_confidence
+                text=chunk_info["text"], top_k=top_k, min_confidence=min_confidence
             )
 
             all_keywords.append(chunk_keywords)
@@ -492,16 +512,16 @@ class StreamingExtractor:
 
             # Yield chunk result
             yield {
-                'chunk_id': chunk_info['chunk_id'],
-                'keywords': [kw.model_dump() for kw in chunk_keywords],
-                'is_final_chunk': chunk_info['is_final'],
-                'is_merged_result': False,
-                'progress': round(progress, 1),
-                'metadata': {
-                    'start_word': chunk_info['start_word'],
-                    'end_word': chunk_info['end_word'],
-                    'total_chunks': chunk_info['total_chunks']
-                }
+                "chunk_id": chunk_info["chunk_id"],
+                "keywords": [kw.model_dump() for kw in chunk_keywords],
+                "is_final_chunk": chunk_info["is_final"],
+                "is_merged_result": False,
+                "progress": round(progress, 1),
+                "metadata": {
+                    "start_word": chunk_info["start_word"],
+                    "end_word": chunk_info["end_word"],
+                    "total_chunks": chunk_info["total_chunks"],
+                },
             }
 
             # Small delay to avoid overwhelming consumers
@@ -512,22 +532,15 @@ class StreamingExtractor:
             merged = self._merge_keywords(all_keywords, top_k)
 
             yield {
-                'chunk_id': -1,
-                'keywords': [kw.model_dump() for kw in merged],
-                'is_final_chunk': True,
-                'is_merged_result': True,
-                'progress': 100.0,
-                'metadata': {
-                    'total_chunks': len(chunks),
-                    'merge_strategy': self.merge_strategy
-                }
+                "chunk_id": -1,
+                "keywords": [kw.model_dump() for kw in merged],
+                "is_final_chunk": True,
+                "is_merged_result": True,
+                "progress": 100.0,
+                "metadata": {"total_chunks": len(chunks), "merge_strategy": self.merge_strategy},
             }
 
-    def _merge_keywords(
-        self,
-        keyword_lists: List[List[Keyword]],
-        top_k: int
-    ) -> List[Keyword]:
+    def _merge_keywords(self, keyword_lists: list[list[Keyword]], top_k: int) -> list[Keyword]:
         """
         Merge keywords from multiple chunks.
 
@@ -548,9 +561,9 @@ class StreamingExtractor:
             logger.warning(f"Unknown merge strategy '{self.merge_strategy}', using weighted")
             return self._merge_weighted(keyword_lists, top_k)
 
-    def _merge_union(self, keyword_lists: List[List[Keyword]], top_k: int) -> List[Keyword]:
+    def _merge_union(self, keyword_lists: list[list[Keyword]], top_k: int) -> list[Keyword]:
         """Merge using union - all unique keywords."""
-        keyword_map: Dict[str, Keyword] = {}
+        keyword_map: dict[str, Keyword] = {}
 
         for kw_list in keyword_lists:
             for kw in kw_list:
@@ -566,7 +579,7 @@ class StreamingExtractor:
         merged = sorted(keyword_map.values(), key=lambda x: x.score, reverse=True)
         return merged[:top_k]
 
-    def _merge_intersection(self, keyword_lists: List[List[Keyword]], top_k: int) -> List[Keyword]:
+    def _merge_intersection(self, keyword_lists: list[list[Keyword]], top_k: int) -> list[Keyword]:
         """Merge using intersection - only keywords in all chunks."""
         if not keyword_lists:
             return []
@@ -576,7 +589,7 @@ class StreamingExtractor:
         common = keyword_sets[0].intersection(*keyword_sets[1:])
 
         # Collect keywords and average scores
-        keyword_map: Dict[str, List[Keyword]] = {key: [] for key in common}
+        keyword_map: dict[str, list[Keyword]] = {key: [] for key in common}
 
         for kw_list in keyword_lists:
             for kw in kw_list:
@@ -596,7 +609,7 @@ class StreamingExtractor:
                 score=avg_score,
                 type=kws[0].type,
                 count=total_count,
-                confidence=avg_confidence
+                confidence=avg_confidence,
             )
             merged.append(merged_kw)
 
@@ -604,9 +617,9 @@ class StreamingExtractor:
         merged.sort(key=lambda x: x.score, reverse=True)
         return merged[:top_k]
 
-    def _merge_weighted(self, keyword_lists: List[List[Keyword]], top_k: int) -> List[Keyword]:
+    def _merge_weighted(self, keyword_lists: list[list[Keyword]], top_k: int) -> list[Keyword]:
         """Merge using weighted frequency - keywords weighted by appearance count."""
-        keyword_map: Dict[str, List[Keyword]] = {}
+        keyword_map: dict[str, list[Keyword]] = {}
 
         for kw_list in keyword_lists:
             for kw in kw_list:
@@ -631,7 +644,7 @@ class StreamingExtractor:
                 score=min(weighted_score, 1.0),  # Cap at 1.0
                 type=kws[0].type,
                 count=total_count,
-                confidence=avg_confidence
+                confidence=avg_confidence,
             )
             merged.append(merged_kw)
 
@@ -640,11 +653,8 @@ class StreamingExtractor:
         return merged[:top_k]
 
     def extract_sync(
-        self,
-        text: str,
-        top_k: int = 10,
-        min_confidence: float = 0.3
-    ) -> Dict[str, Any]:
+        self, text: str, top_k: int = 10, min_confidence: float = 0.3
+    ) -> dict[str, Any]:
         """
         Synchronous extraction with chunking (no streaming).
 
@@ -660,15 +670,13 @@ class StreamingExtractor:
             Dict with merged keywords and metadata
         """
         chunks = self._split_into_chunks(text)
-        all_keywords: List[List[Keyword]] = []
+        all_keywords: list[list[Keyword]] = []
 
         logger.info(f"Processing {len(chunks)} chunks synchronously")
 
         for chunk_info in chunks:
             chunk_keywords = self.engine.extract(
-                text=chunk_info['text'],
-                top_k=top_k,
-                min_confidence=min_confidence
+                text=chunk_info["text"], top_k=top_k, min_confidence=min_confidence
             )
             all_keywords.append(chunk_keywords)
 
@@ -676,10 +684,10 @@ class StreamingExtractor:
         merged = self._merge_keywords(all_keywords, top_k)
 
         return {
-            'keywords': [kw.model_dump() for kw in merged],
-            'metadata': {
-                'total_chunks': len(chunks),
-                'merge_strategy': self.merge_strategy,
-                'total_words': sum(c['end_word'] - c['start_word'] for c in chunks)
-            }
+            "keywords": [kw.model_dump() for kw in merged],
+            "metadata": {
+                "total_chunks": len(chunks),
+                "merge_strategy": self.merge_strategy,
+                "total_words": sum(c["end_word"] - c["start_word"] for c in chunks),
+            },
         }

@@ -71,7 +71,7 @@ class TransformerProtocol(Protocol):
         def get_domain(self) -> str
     """
 
-    def inject(self, engine: Any) -> "TransformerProtocol": ...
+    def inject(self, engine: Any) -> TransformerProtocol: ...
     def transform_extraction(self, keywords: list) -> list: ...
     def get_domain(self) -> str: ...
 
@@ -187,17 +187,11 @@ class MetricSinkProtocol(Protocol):
     observe() and gauge() are ABSENT in MetricsCollector — gap documented below.
     """
 
-    def increment(
-        self, name: str, value: float = 1.0, labels: dict | None = None
-    ) -> None: ...
+    def increment(self, name: str, value: float = 1.0, labels: dict | None = None) -> None: ...
 
-    def observe(
-        self, name: str, value: float, labels: dict | None = None
-    ) -> None: ...
+    def observe(self, name: str, value: float, labels: dict | None = None) -> None: ...
 
-    def gauge(
-        self, name: str, value: float, labels: dict | None = None
-    ) -> None: ...
+    def gauge(self, name: str, value: float, labels: dict | None = None) -> None: ...
 
 
 @runtime_checkable
@@ -216,9 +210,7 @@ class ExplainerProtocol(Protocol):
     Protocol is defined to match what the module ACTUALLY implements.
     """
 
-    async def explain_extraction(
-        self, text: str, keyword: str, detailed: bool = True
-    ) -> Any: ...
+    async def explain_extraction(self, text: str, keyword: str, detailed: bool = True) -> Any: ...
 
 
 @runtime_checkable
@@ -323,9 +315,7 @@ def check_compliance(obj: Any, protocol: type) -> tuple[bool, list[str]]:
     return compliant, missing
 
 
-def register_implementation(
-    protocol: type, implementation: Any, name: str = ""
-) -> None:
+def register_implementation(protocol: type, implementation: Any, name: str = "") -> None:
     """Register a concrete implementation for a protocol.
 
     Used by registry.py (future) to enable runtime discovery of all
@@ -371,7 +361,6 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
         Dict mapping module/class label to (compliant, missing_methods).
     """
     import sys
-    import os
 
     # Ensure the parent of sie_x is on sys.path
     _sie_x_parent = "D:/"
@@ -383,6 +372,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- SimpleSemanticEngine → ExtractorProtocol ---
     try:
         from sie_x.core.simple_engine import SimpleSemanticEngine
+
         # extract() exists; extract_async() does NOT → partial compliance
         compliant, missing = check_compliance(SimpleSemanticEngine, ExtractorProtocol)
         results["SimpleSemanticEngine:ExtractorProtocol"] = (compliant, missing)
@@ -392,6 +382,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- SemanticIntelligenceEngine → ExtractorProtocol ---
     try:
         from sie_x.core.engine import SemanticIntelligenceEngine
+
         compliant, missing = check_compliance(SemanticIntelligenceEngine, ExtractorProtocol)
         results["SemanticIntelligenceEngine:ExtractorProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -400,6 +391,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- BaseTransformer → TransformerProtocol ---
     try:
         from sie_x.transformers.base import BaseTransformer
+
         compliant, missing = check_compliance(BaseTransformer, TransformerProtocol)
         results["BaseTransformer:TransformerProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -408,6 +400,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- CacheManager → CacheProtocol ---
     try:
         from sie_x.cache.manager import CacheManager
+
         compliant, missing = check_compliance(CacheManager, CacheProtocol)
         results["CacheManager:CacheProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -416,6 +409,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- FallbackCache → AsyncCacheProtocol ---
     try:
         from sie_x.cache.redis_cache import FallbackCache
+
         compliant, missing = check_compliance(FallbackCache, AsyncCacheProtocol)
         results["FallbackCache:AsyncCacheProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -424,6 +418,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- AuditManager → AuditProtocol ---
     try:
         from sie_x.audit.lineage import AuditManager
+
         compliant, missing = check_compliance(AuditManager, AuditProtocol)
         results["AuditManager:AuditProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -432,6 +427,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- MetricsCollector → MetricSinkProtocol ---
     try:
         from sie_x.monitoring.metrics import MetricsCollector
+
         compliant, missing = check_compliance(MetricsCollector, MetricSinkProtocol)
         results["MetricsCollector:MetricSinkProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -440,6 +436,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- ExplainableExtractor → ExplainerProtocol ---
     try:
         from sie_x.explainability.xai import ExplainableExtractor
+
         compliant, missing = check_compliance(ExplainableExtractor, ExplainerProtocol)
         results["ExplainableExtractor:ExplainerProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -448,6 +445,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
     # --- ExportManager → ExportProtocol ---
     try:
         from sie_x.export.formats import ExportManager
+
         compliant, missing = check_compliance(ExportManager, ExportProtocol)
         results["ExportManager:ExportProtocol"] = (compliant, missing)
     except ImportError as exc:
@@ -460,6 +458,7 @@ def validate_existing() -> dict[str, tuple[bool, list[str]]]:
 # Self-registration of known implementations (optional — used by future registry)
 # ===========================================================================
 
+
 def _auto_register() -> None:
     """Register known implementations discovered at import time.
 
@@ -467,6 +466,7 @@ def _auto_register() -> None:
     optional ML deps are absent.
     """
     import sys
+
     if "D:/" not in sys.path:
         sys.path.insert(0, "D:/")
 
@@ -483,6 +483,7 @@ def _auto_register() -> None:
     for module_path, class_name, protocol in _registrations:
         try:
             import importlib
+
             mod = importlib.import_module(module_path)
             cls = getattr(mod, class_name)
             register_implementation(protocol, cls, class_name)
@@ -496,6 +497,7 @@ _auto_register()
 # ===========================================================================
 # AdapterProtocol — added with the adapter pattern (2026-04-15)
 # ===========================================================================
+
 
 @runtime_checkable
 class AdapterProtocol(Protocol):

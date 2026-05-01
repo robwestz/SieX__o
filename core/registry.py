@@ -41,22 +41,21 @@ if "D:/" not in sys.path:
 # ---------------------------------------------------------------------------
 
 from sie_x.core.contracts import (  # noqa: E402
-    ExtractorProtocol,
-    TransformerProtocol,
-    CacheProtocol,
     AsyncCacheProtocol,
     AuditProtocol,
-    MetricSinkProtocol,
+    CacheProtocol,
     ExplainerProtocol,
     ExportProtocol,
-    PipelineStepProtocol,
+    ExtractorProtocol,
+    MetricSinkProtocol,
+    TransformerProtocol,
     check_compliance,
 )
-
 
 # ---------------------------------------------------------------------------
 # ServiceRegistry
 # ---------------------------------------------------------------------------
+
 
 class ServiceRegistry:
     """Central registry tracking all active SIE-X components.
@@ -64,13 +63,13 @@ class ServiceRegistry:
     Singleton — obtain via ``get_registry()``.
     """
 
-    _instance: "ServiceRegistry | None" = None
+    _instance: ServiceRegistry | None = None
 
     # ------------------------------------------------------------------
     # Singleton constructor
     # ------------------------------------------------------------------
 
-    def __new__(cls) -> "ServiceRegistry":
+    def __new__(cls) -> ServiceRegistry:
         if cls._instance is None:
             inst = super().__new__(cls)
             inst._init()
@@ -123,7 +122,9 @@ class ServiceRegistry:
             return None
         if name:
             return bucket.get(name)
-        return next(iter(sorted(bucket.values(), key=lambda v: getattr(v, "__name__", repr(v)))), None)
+        return next(
+            iter(sorted(bucket.values(), key=lambda v: getattr(v, "__name__", repr(v)))), None
+        )
 
     def get_all(self, protocol_type: type) -> dict[str, Any]:
         """Return all registered components for *protocol_type*."""
@@ -154,6 +155,7 @@ class ServiceRegistry:
         # --- Core health validators ---
         try:
             from sie_x.health.validators import run_all
+
             validator_results = run_all()
             failed = [k for k, v in validator_results.items() if not v.get("passed")]
             core_status = "healthy" if not failed else "degraded"
@@ -277,16 +279,16 @@ class ServiceRegistry:
                 status_str = f"[{status}: {detail}]"
 
             label = proto_label.replace("Protocol", "").lower()
-            lines.append(
-                f"  {label:<{max_label + 2}}  {comp_name:<32}  {status_str}"
-            )
+            lines.append(f"  {label:<{max_label + 2}}  {comp_name:<32}  {status_str}")
 
         # Core validator summary
         core = health.get("_core_validators", {})
         if core:
             cv_status = core.get("status", "unknown")
             cv_detail = core.get("detail") or "all passed"
-            lines.append(f"  {'validators':<{max_label + 2}}  {'health.validators':<32}  [{cv_status}: {cv_detail}]")
+            lines.append(
+                f"  {'validators':<{max_label + 2}}  {'health.validators':<32}  [{cv_status}: {cv_detail}]"
+            )
 
         return "\n".join(lines)
 
@@ -394,7 +396,10 @@ class ServiceRegistry:
                     self._discovery_log.append(log_entry)
                     logger.debug(
                         "auto_discover: %s.%s non-compliant with %s: %s",
-                        module_path, class_name, protocol.__name__, missing,
+                        module_path,
+                        class_name,
+                        protocol.__name__,
+                        missing,
                     )
                     continue
 
@@ -420,20 +425,26 @@ class ServiceRegistry:
                 log_entry["registered"] = True
                 logger.info(
                     "auto_discover: registered %s.%s → %s",
-                    module_path, class_name, protocol.__name__,
+                    module_path,
+                    class_name,
+                    protocol.__name__,
                 )
 
             except ImportError as exc:
                 log_entry["reason"] = f"ImportError: {exc}"
                 logger.debug(
                     "auto_discover: skipping %s.%s — %s",
-                    module_path, class_name, exc,
+                    module_path,
+                    class_name,
+                    exc,
                 )
             except Exception as exc:
                 log_entry["reason"] = f"{type(exc).__name__}: {exc}"
                 logger.warning(
                     "auto_discover: unexpected error for %s.%s — %s",
-                    module_path, class_name, exc,
+                    module_path,
+                    class_name,
+                    exc,
                 )
 
             self._discovery_log.append(log_entry)
@@ -451,6 +462,7 @@ class ServiceRegistry:
 # ---------------------------------------------------------------------------
 # Module-level convenience
 # ---------------------------------------------------------------------------
+
 
 def get_registry() -> ServiceRegistry:
     """Return the global ServiceRegistry singleton."""

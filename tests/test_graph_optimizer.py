@@ -1,4 +1,5 @@
 """Tests for GraphOptimizer (migrated from root graph/ — see ARCHITECTURE.md #4)."""
+
 from __future__ import annotations
 
 import networkx as nx

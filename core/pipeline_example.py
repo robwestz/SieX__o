@@ -13,7 +13,6 @@ SemanticIntelligenceEngine as shown in the commented imports below.
 
 from __future__ import annotations
 
-import asyncio
 import sys
 
 sys.path.insert(0, "D:/")
@@ -26,7 +25,6 @@ from sie_x.core.pipeline import (
     ExtractStep,
     Pipeline,
     TelemetryStep,
-    TransformStep,
 )
 
 # ---- Production engines (require spaCy + optional GPU deps) ----
@@ -44,6 +42,7 @@ SAMPLE_TEXT = (
 # Mock engine — no ML deps; used so the example file runs anywhere
 # ---------------------------------------------------------------------------
 
+
 class _MockEngine:
     """
     Lightweight stand-in that returns hand-crafted Keyword objects.
@@ -53,7 +52,9 @@ class _MockEngine:
     def extract(self, text: str, top_k: int = 10):
         mock_kws = [
             Keyword(text="machine learning", score=0.92, type="CONCEPT", count=2, confidence=0.95),
-            Keyword(text="artificial intelligence", score=0.88, type="CONCEPT", count=1, confidence=0.90),
+            Keyword(
+                text="artificial intelligence", score=0.88, type="CONCEPT", count=1, confidence=0.90
+            ),
             Keyword(text="Python", score=0.80, type="ORG", count=1, confidence=0.85),
             Keyword(text="data science", score=0.75, type="CONCEPT", count=1, confidence=0.82),
             Keyword(text="Rust", score=0.70, type="ORG", count=1, confidence=0.78),
@@ -66,14 +67,11 @@ class _MockEngine:
 # Example 1 — Minimal pipeline (extract only)
 # ---------------------------------------------------------------------------
 
+
 def example_minimal() -> None:
     print("\n=== Example 1: Minimal pipeline ===")
     engine = _MockEngine()
-    result = (
-        Pipeline("minimal")
-        .add_step(ExtractStep(engine, top_k=5))
-        .run_sync(SAMPLE_TEXT)
-    )
+    result = Pipeline("minimal").add_step(ExtractStep(engine, top_k=5)).run_sync(SAMPLE_TEXT)
     print(f"Steps executed : {result.steps_executed}")
     print(f"Keywords found : {len(result.keywords)}")
     for kw in result.keywords:
@@ -85,6 +83,7 @@ def example_minimal() -> None:
 # ---------------------------------------------------------------------------
 # Example 2 — Full pipeline (all optional steps attempted)
 # ---------------------------------------------------------------------------
+
 
 def example_full() -> None:
     print("\n=== Example 2: Full pipeline (optional steps skip gracefully) ===")
@@ -109,7 +108,7 @@ def example_full() -> None:
     print(f"Audit ID       : {result.audit_id}")
     print(f"Timings        : { {k: f'{v:.4f}s' for k, v in result.timings.items()} }")
     if result.errors:
-        print(f"Non-fatal notes:")
+        print("Non-fatal notes:")
         for note in result.errors:
             print(f"  - {note}")
 
@@ -117,6 +116,7 @@ def example_full() -> None:
 # ---------------------------------------------------------------------------
 # Example 3 — pipeline.describe()
 # ---------------------------------------------------------------------------
+
 
 def example_describe() -> None:
     print("\n=== Example 3: pipeline.describe() ===")

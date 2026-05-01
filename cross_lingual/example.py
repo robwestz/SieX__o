@@ -35,6 +35,7 @@ def main() -> None:
     # Import
     try:
         from cross_lingual.attribution import CrossLingualAttributor
+
         print("[OK] cross_lingual.attribution imported successfully\n")
     except ImportError as exc:
         print(f"[FAIL] Import error: {exc}")
@@ -44,6 +45,7 @@ def main() -> None:
     try:
         import shap  # noqa: F401
         import sklearn  # noqa: F401
+
         shap_available = True
         print("[OK] shap + scikit-learn detected — real SHAP attributions will be computed")
     except ImportError:
@@ -56,6 +58,7 @@ def main() -> None:
 
     try:
         import sentence_transformers  # noqa: F401
+
         ml_available = True
         print("[OK] sentence-transformers detected — neural extraction will be used\n")
     except ImportError:
@@ -98,7 +101,7 @@ def main() -> None:
         print(f"  Top keywords extracted ({len(attr.top_keywords)}):")
         for i, kw in enumerate(attr.top_keywords[:5], 1):
             print(f"    {i}. {kw}")
-        print(f"  Token attribution (top 5 by |score|):")
+        print("  Token attribution (top 5 by |score|):")
         for ts in attr.token_scores[:5]:
             bar = "#" * max(1, int(abs(ts.combined) * 30))
             sign = "+" if ts.combined >= 0 else "-"

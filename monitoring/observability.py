@@ -10,12 +10,13 @@ Graceful fallback:
 - prometheus_client absent → no-op counters (from metrics.py)
 """
 
-import time
 import logging
-from typing import Dict, Any, Optional, Callable
+import time
+from collections.abc import Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from contextlib import asynccontextmanager
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Structured logging — optional structlog, fallback to stdlib
@@ -50,6 +51,7 @@ except ImportError:
 
     class _StdlibAdapter:
         """Thin adapter so call sites don't need to change."""
+
         def __init__(self):
             self._log = logging.getLogger("sie_x.observability")
 
@@ -80,6 +82,7 @@ try:
     # OTLP exporter — optional; skip silently if grpc libs missing
     try:
         from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+
         _otlp = OTLPSpanExporter(endpoint="localhost:4317", insecure=True)
         _provider.add_span_processor(BatchSpanProcessor(_otlp))
     except Exception:
@@ -92,10 +95,17 @@ except ImportError:
     _OTEL_AVAILABLE = False
 
     class _NoOpSpan:
-        def __enter__(self): return self
-        def __exit__(self, *a): pass
-        def set_status(self, *a): pass
-        def record_exception(self, *a): pass
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            pass
+
+        def set_status(self, *a):
+            pass
+
+        def record_exception(self, *a):
+            pass
 
     class _NoOpTracer:
         def start_as_current_span(self, name, **kw):
@@ -109,26 +119,27 @@ except ImportError:
 # (NEVER redefine counters here — that caused the registration collision)
 # ---------------------------------------------------------------------------
 from .metrics import (
-    EXTRACTION_TOTAL,
-    EXTRACTION_DURATION,
     ACTIVE_OPERATIONS,
     CACHE_HITS,
     CACHE_MISSES,
     CACHE_SIZE,
+    EXTRACTION_DURATION,
+    EXTRACTION_TOTAL,
 )
-
 
 # ---------------------------------------------------------------------------
 # Core classes
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class OperationContext:
     """Context object yielded to callers inside track_operation."""
+
     operation_id: str
     operation_type: str
     start_time: float
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
     def duration(self) -> float:
         return time.time() - self.start_time
@@ -147,7 +158,7 @@ class ObservabilityManager:
 
     def __init__(self):
         self.logger = _get_logger()
-        self._contexts: Dict[str, OperationContext] = {}
+        self._contexts: dict[str, OperationContext] = {}
 
     @asynccontextmanager
     async def track_operation(
@@ -190,11 +201,7 @@ class ObservabilityManager:
                     mode=metadata.get("mode", "unknown"),
                     status="success",
                 ).inc()
-                span.set_status(
-                    trace.Status(trace.StatusCode.OK)
-                    if _OTEL_AVAILABLE
-                    else None
-                )
+                span.set_status(trace.Status(trace.StatusCode.OK) if _OTEL_AVAILABLE else None)
 
             except Exception as exc:
                 EXTRACTION_TOTAL.labels(
@@ -215,9 +222,7 @@ class ObservabilityManager:
 
                 if _OTEL_AVAILABLE:
                     span.record_exception(exc)
-                    span.set_status(
-                        trace.Status(trace.StatusCode.ERROR, str(exc))
-                    )
+                    span.set_status(trace.Status(trace.StatusCode.ERROR, str(exc)))
                 raise
 
             finally:
@@ -253,7 +258,7 @@ class ObservabilityManager:
             return "large"
         return "xlarge"
 
-    def log_cache_event(self, event_type: str, key: str, size: Optional[int] = None):
+    def log_cache_event(self, event_type: str, key: str, size: int | None = None):
         if event_type == "hit":
             CACHE_HITS.inc()
             self.logger.debug("cache_hit", key=key)
@@ -277,11 +282,12 @@ class ObservabilityManager:
 # PerformanceMonitor (retained for compatibility)
 # ---------------------------------------------------------------------------
 
+
 class PerformanceMonitor:
     """Measure raw latency of async operations."""
 
     def __init__(self):
-        self.metrics: Dict[str, Any] = {}
+        self.metrics: dict[str, Any] = {}
 
     async def measure_latency(self, operation: Callable, *args, **kwargs):
         start = time.perf_counter()

@@ -37,8 +37,7 @@ Usage::
 from __future__ import annotations
 
 import logging
-import math
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -71,8 +70,8 @@ _SEMANTIC_THRESHOLD = 0.40
 _CITATION_THRESHOLD = 0.55
 
 # Default word counts
-_LENGTH_BASE = 800          # baseline article length in words
-_LENGTH_PER_KEYWORD = 40    # additional words per keyword above threshold
+_LENGTH_BASE = 800  # baseline article length in words
+_LENGTH_PER_KEYWORD = 40  # additional words per keyword above threshold
 _LENGTH_MIN = 400
 _LENGTH_MAX = 3000
 
@@ -80,6 +79,7 @@ _LENGTH_MAX = 3000
 # ---------------------------------------------------------------------------
 # ContentWriterAdapter
 # ---------------------------------------------------------------------------
+
 
 class ContentWriterAdapter(BaseAdapter):
     """
@@ -185,9 +185,7 @@ class ContentWriterAdapter(BaseAdapter):
         source_requirements = self._build_source_requirements(keywords)
 
         # --- Build length guidance ---
-        length_guidance = self._build_length_guidance(
-            keywords, result.metadata, context
-        )
+        length_guidance = self._build_length_guidance(keywords, result.metadata, context)
 
         # --- Assemble constraints ---
         constraints: dict[str, Any] = {
@@ -213,7 +211,9 @@ class ContentWriterAdapter(BaseAdapter):
             "WORD_COUNT_MIN": str(length_guidance["min"]),
             "WORD_COUNT_MAX": str(length_guidance["max"]),
             "STRUCTURAL_HINTS": "\n".join(f"- {h}" for h in structural_hints),
-            "SOURCE_REQUIREMENTS": ", ".join(source_requirements[:5]) if source_requirements else "none",
+            "SOURCE_REQUIREMENTS": ", ".join(source_requirements[:5])
+            if source_requirements
+            else "none",
             "TARGET_AUDIENCE": str(context.get("target_audience", "general readers")),
             "PLATFORM": str(context.get("platform", "web article")),
         }
@@ -279,12 +279,11 @@ class ContentWriterAdapter(BaseAdapter):
             for kw in filtered[:top_k]
         ]
 
-    def _build_must_mention_entities(
-        self, keywords: list[Keyword]
-    ) -> list[dict[str, Any]]:
+    def _build_must_mention_entities(self, keywords: list[Keyword]) -> list[dict[str, Any]]:
         """Return high-confidence named entities the writer must mention."""
         entities = [
-            kw for kw in keywords
+            kw
+            for kw in keywords
             if kw.type in _ENTITY_TYPES and kw.confidence >= self._entity_threshold
         ]
         entities.sort(key=lambda k: (k.confidence, k.score), reverse=True)
@@ -323,9 +322,7 @@ class ContentWriterAdapter(BaseAdapter):
         else:
             return "approachable"
 
-    def _build_structural_hints(
-        self, keywords: list[Keyword], max_hints: int
-    ) -> list[str]:
+    def _build_structural_hints(self, keywords: list[Keyword], max_hints: int) -> list[str]:
         """
         Suggest H2 headings from keyword clusters.
 
@@ -343,9 +340,7 @@ class ContentWriterAdapter(BaseAdapter):
         hints: list[str] = []
 
         # Generate hints from dominant types first
-        dominant_types = sorted(
-            by_type.items(), key=lambda x: len(x[1]), reverse=True
-        )
+        dominant_types = sorted(by_type.items(), key=lambda x: len(x[1]), reverse=True)
 
         for kw_type, kws in dominant_types:
             if len(hints) >= max_hints:
@@ -359,7 +354,7 @@ class ContentWriterAdapter(BaseAdapter):
         if len(hints) < max_hints and keywords:
             remaining = max_hints - len(hints)
             scored = sorted(keywords, key=lambda k: k.score, reverse=True)
-            for kw in scored[:remaining * 2]:
+            for kw in scored[: remaining * 2]:
                 candidate = f"Understanding {kw.text.title()}"
                 if candidate not in hints:
                     hints.append(candidate)
@@ -385,12 +380,11 @@ class ContentWriterAdapter(BaseAdapter):
         }
         return type_templates.get(kw_type)
 
-    def _build_source_requirements(
-        self, keywords: list[Keyword]
-    ) -> list[str]:
+    def _build_source_requirements(self, keywords: list[Keyword]) -> list[str]:
         """Return keywords that warrant a citation in the written content."""
         citation_worthy = [
-            kw for kw in keywords
+            kw
+            for kw in keywords
             if (kw.type in _CITATION_TYPES or kw.type in _ENTITY_TYPES)
             and kw.score >= _CITATION_THRESHOLD
         ]

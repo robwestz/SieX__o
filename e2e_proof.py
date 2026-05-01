@@ -25,7 +25,7 @@ failed = []
 def step(label):
     print(f"\n{'='*60}")
     print(f"STEP: {label}")
-    print('='*60)
+    print("=" * 60)
 
 
 def ok(msg):
@@ -52,16 +52,30 @@ try:
 
         def extract(self, text: str, top_k: int = 10, **kwargs):
             fake = [
-                Keyword(text="machine learning",    score=0.92, type="TECHNOLOGY", count=2, confidence=0.95),
-                Keyword(text="healthcare industry",  score=0.88, type="FIELD",      count=1, confidence=0.90),
-                Keyword(text="deep learning",        score=0.85, type="TECHNOLOGY", count=1, confidence=0.88),
-                Keyword(text="natural language processing", score=0.82, type="TECHNOLOGY", count=1, confidence=0.86),
-                Keyword(text="OpenAI",               score=0.80, type="ORG",        count=1, confidence=0.97),
-                Keyword(text="DeepMind",             score=0.78, type="ORG",        count=1, confidence=0.95),
-                Keyword(text="cancer detection",     score=0.75, type="CONCEPT",    count=1, confidence=0.85),
-                Keyword(text="doctors",              score=0.70, type="PERSON",     count=1, confidence=0.82),
-                Keyword(text="AI tools",             score=0.68, type="TOOL",       count=1, confidence=0.80),
-                Keyword(text="94% accuracy",         score=0.65, type="STAT",       count=1, confidence=0.78),
+                Keyword(
+                    text="machine learning", score=0.92, type="TECHNOLOGY", count=2, confidence=0.95
+                ),
+                Keyword(
+                    text="healthcare industry", score=0.88, type="FIELD", count=1, confidence=0.90
+                ),
+                Keyword(
+                    text="deep learning", score=0.85, type="TECHNOLOGY", count=1, confidence=0.88
+                ),
+                Keyword(
+                    text="natural language processing",
+                    score=0.82,
+                    type="TECHNOLOGY",
+                    count=1,
+                    confidence=0.86,
+                ),
+                Keyword(text="OpenAI", score=0.80, type="ORG", count=1, confidence=0.97),
+                Keyword(text="DeepMind", score=0.78, type="ORG", count=1, confidence=0.95),
+                Keyword(
+                    text="cancer detection", score=0.75, type="CONCEPT", count=1, confidence=0.85
+                ),
+                Keyword(text="doctors", score=0.70, type="PERSON", count=1, confidence=0.82),
+                Keyword(text="AI tools", score=0.68, type="TOOL", count=1, confidence=0.80),
+                Keyword(text="94% accuracy", score=0.65, type="STAT", count=1, confidence=0.78),
             ]
             return fake[:top_k]
 
@@ -77,12 +91,10 @@ except Exception as e:
 # ---------------------------------------------------------------------------
 step("2 — Build Pipeline: ExtractStep(mock_engine) → ExportStep")
 try:
-    from sie_x.core.pipeline import Pipeline, ExtractStep, ExportStep
+    from sie_x.core.pipeline import ExportStep, ExtractStep, Pipeline
 
     pipeline = (
-        Pipeline("e2e-proof")
-        .add_step(ExtractStep(mock_engine, top_k=10))
-        .add_step(ExportStep())
+        Pipeline("e2e-proof").add_step(ExtractStep(mock_engine, top_k=10)).add_step(ExportStep())
     )
     ok(f"Pipeline built: {pipeline}")
     issues = pipeline.validate_all()
@@ -101,14 +113,18 @@ step("3 — Run pipeline on sample text")
 pipeline_result = None
 try:
     pipeline_result = pipeline.run_sync(SAMPLE_TEXT)
-    ok(f"Pipeline ran — keywords: {len(pipeline_result.keywords)}, "
-       f"steps: {pipeline_result.steps_executed}, "
-       f"errors: {pipeline_result.errors}")
+    ok(
+        f"Pipeline ran — keywords: {len(pipeline_result.keywords)}, "
+        f"steps: {pipeline_result.steps_executed}, "
+        f"errors: {pipeline_result.errors}"
+    )
     if len(pipeline_result.keywords) == 0:
         fail("Pipeline returned zero keywords")
     else:
-        ok(f"Top keyword: '{pipeline_result.keywords[0].text}' "
-           f"(score={pipeline_result.keywords[0].score})")
+        ok(
+            f"Top keyword: '{pipeline_result.keywords[0].text}' "
+            f"(score={pipeline_result.keywords[0].score})"
+        )
 except Exception as e:
     fail("Pipeline run failed", e)
 
@@ -175,9 +191,15 @@ print("\n--- Adapter Constraints ---")
 if adapter_output:
     print(f"  Domain         : {adapter_output.domain}")
     print(f"  Tone           : {adapter_output.constraints.get('tone')}")
-    print(f"  Semantic kws   : {[k['text'] for k in adapter_output.constraints.get('semantic_keywords', [])]}")
-    print(f"  Must mention   : {[e['text'] for e in adapter_output.constraints.get('must_mention_entities', [])]}")
-    print(f"  Length target  : {adapter_output.constraints.get('length_guidance', {}).get('target')} words")
+    print(
+        f"  Semantic kws   : {[k['text'] for k in adapter_output.constraints.get('semantic_keywords', [])]}"
+    )
+    print(
+        f"  Must mention   : {[e['text'] for e in adapter_output.constraints.get('must_mention_entities', [])]}"
+    )
+    print(
+        f"  Length target  : {adapter_output.constraints.get('length_guidance', {}).get('target')} words"
+    )
     print(f"  Warnings       : {adapter_output.warnings or 'none'}")
 
 print("\n--- Rendered Prompt Excerpt (first 500 chars) ---")
@@ -219,7 +241,7 @@ try:
     registry.auto_discover()
     summary = registry.status_summary()
     print(summary)
-    ok(f"Registry auto_discover() succeeded")
+    ok("Registry auto_discover() succeeded")
 except Exception as e:
     fail("Registry auto_discover() failed", e)
 
@@ -246,11 +268,11 @@ except Exception as e:
 # ---------------------------------------------------------------------------
 print(f"\n{'='*60}")
 print("FINAL VERDICT")
-print('='*60)
+print("=" * 60)
 print(f"  Passed: {len(passed)}")
 print(f"  Failed: {len(failed)}")
 if failed:
-    print(f"\n  FAILURES:")
+    print("\n  FAILURES:")
     for f_item in failed:
         print(f"    - {f_item}")
     print("\nRESULT: FAIL")

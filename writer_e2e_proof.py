@@ -10,7 +10,6 @@ Usage:
 
 import sys
 import traceback
-from datetime import datetime
 
 # Ensure sie_x is importable as a package
 sys.path.insert(0, "D:/")
@@ -52,21 +51,37 @@ try:
         """Returns 15 diverse keywords spanning topics, entities, and stats."""
 
         KEYWORDS = [
-            Keyword(text="artificial intelligence",    score=0.93, type="TECHNOLOGY",  count=4, confidence=0.96),
-            Keyword(text="content creation",           score=0.88, type="CONCEPT",     count=3, confidence=0.91),
-            Keyword(text="OpenAI",                     score=0.85, type="ORG",         count=2, confidence=0.97),
-            Keyword(text="natural language processing",score=0.83, type="TECHNOLOGY",  count=2, confidence=0.90),
-            Keyword(text="Sam Altman",                 score=0.79, type="PERSON",      count=1, confidence=0.95),
-            Keyword(text="GPT-4",                      score=0.77, type="PRODUCT",     count=2, confidence=0.94),
-            Keyword(text="72% productivity gain",      score=0.74, type="STAT",        count=1, confidence=0.82),
-            Keyword(text="San Francisco",              score=0.70, type="LOC",         count=1, confidence=0.88),
-            Keyword(text="prompt engineering",         score=0.68, type="METHOD",      count=2, confidence=0.85),
-            Keyword(text="writing automation",         score=0.65, type="FIELD",       count=1, confidence=0.80),
-            Keyword(text="content marketing",          score=0.63, type="CONCEPT",     count=2, confidence=0.78),
-            Keyword(text="Anthropic",                  score=0.61, type="ORG",         count=1, confidence=0.97),
-            Keyword(text="semantic search",            score=0.58, type="TECHNOLOGY",  count=1, confidence=0.76),
-            Keyword(text="editorial calendar",         score=0.54, type="TOOL",        count=1, confidence=0.72),
-            Keyword(text="content strategy",           score=0.50, type="CONCEPT",     count=1, confidence=0.70),
+            Keyword(
+                text="artificial intelligence",
+                score=0.93,
+                type="TECHNOLOGY",
+                count=4,
+                confidence=0.96,
+            ),
+            Keyword(text="content creation", score=0.88, type="CONCEPT", count=3, confidence=0.91),
+            Keyword(text="OpenAI", score=0.85, type="ORG", count=2, confidence=0.97),
+            Keyword(
+                text="natural language processing",
+                score=0.83,
+                type="TECHNOLOGY",
+                count=2,
+                confidence=0.90,
+            ),
+            Keyword(text="Sam Altman", score=0.79, type="PERSON", count=1, confidence=0.95),
+            Keyword(text="GPT-4", score=0.77, type="PRODUCT", count=2, confidence=0.94),
+            Keyword(
+                text="72% productivity gain", score=0.74, type="STAT", count=1, confidence=0.82
+            ),
+            Keyword(text="San Francisco", score=0.70, type="LOC", count=1, confidence=0.88),
+            Keyword(text="prompt engineering", score=0.68, type="METHOD", count=2, confidence=0.85),
+            Keyword(text="writing automation", score=0.65, type="FIELD", count=1, confidence=0.80),
+            Keyword(text="content marketing", score=0.63, type="CONCEPT", count=2, confidence=0.78),
+            Keyword(text="Anthropic", score=0.61, type="ORG", count=1, confidence=0.97),
+            Keyword(
+                text="semantic search", score=0.58, type="TECHNOLOGY", count=1, confidence=0.76
+            ),
+            Keyword(text="editorial calendar", score=0.54, type="TOOL", count=1, confidence=0.72),
+            Keyword(text="content strategy", score=0.50, type="CONCEPT", count=1, confidence=0.70),
         ]
 
         def extract(self, text: str, top_k: int = 15, **kwargs):
@@ -74,8 +89,10 @@ try:
 
     mock_engine = MockEngine()
     sample_kws = mock_engine.extract("test", top_k=15)
-    ok(f"MockEngine created — {len(sample_kws)} keywords across types: "
-       f"{sorted(set(k.type for k in sample_kws))}")
+    ok(
+        f"MockEngine created — {len(sample_kws)} keywords across types: "
+        f"{sorted(set(k.type for k in sample_kws))}"
+    )
 except Exception as e:
     fail("MockEngine creation failed", e)
     sys.exit(1)
@@ -86,12 +103,10 @@ except Exception as e:
 # ---------------------------------------------------------------------------
 step("2 — Build Pipeline: ExtractStep(mock) → ExportStep")
 try:
-    from sie_x.core.pipeline import Pipeline, ExtractStep, ExportStep
+    from sie_x.core.pipeline import ExportStep, ExtractStep, Pipeline
 
     pipeline = (
-        Pipeline("writer-e2e")
-        .add_step(ExtractStep(mock_engine, top_k=15))
-        .add_step(ExportStep())
+        Pipeline("writer-e2e").add_step(ExtractStep(mock_engine, top_k=15)).add_step(ExportStep())
     )
     ok(f"Pipeline built: {pipeline}")
     issues = pipeline.validate_all()
@@ -136,6 +151,7 @@ genre_results = {}
 
 try:
     from sie_x.adapters.writer import WriterAdapter
+
     ok("WriterAdapter imported successfully")
 except Exception as e:
     fail("WriterAdapter import failed", e)
@@ -164,14 +180,16 @@ for genre in GENRES:
 
         # Verify required writer-specific keys present
         required_keys = [
-            "genre_conventions", "anti_detection_rules",
-            "source_grounding", "structural_scaffolding"
+            "genre_conventions",
+            "anti_detection_rules",
+            "source_grounding",
+            "structural_scaffolding",
         ]
         missing = [k for k in required_keys if k not in output.constraints]
         if missing:
             fail(f"Missing constraint keys: {missing}")
         else:
-            ok(f"All 4 writer-specific constraint keys present")
+            ok("All 4 writer-specific constraint keys present")
 
         genre_results[genre] = {
             "domain": output.domain,
@@ -186,7 +204,7 @@ for genre in GENRES:
         results_log.append(f"- Domain: `{output.domain}`")
         results_log.append(f"- Constraint keys: {constraint_count}")
         results_log.append(f"- Rendered prompt: {rendered_len} chars")
-        results_log.append(f"- First section: \"{first_section}\"")
+        results_log.append(f'- First section: "{first_section}"')
         results_log.append(f"- Structural sections: {len(scaffolding)}")
 
     except Exception as e:
@@ -198,9 +216,9 @@ for genre in GENRES:
 # ---------------------------------------------------------------------------
 step("5 — AdapterRegistry.list_domains()")
 try:
-    from sie_x.adapters.base import AdapterRegistry
     # Ensure writer domains are registered by importing the writer module
     import sie_x.adapters.writer  # noqa: F401
+    from sie_x.adapters.base import AdapterRegistry
 
     domains = AdapterRegistry.list_domains()
     ok(f"list_domains() returned {len(domains)} domains: {domains}")
@@ -214,7 +232,7 @@ try:
     else:
         ok(f"All 3 writer-* domains registered: {sorted(writer_domains)}")
 
-    results_log.append(f"\n**Registry**")
+    results_log.append("\n**Registry**")
     results_log.append(f"- Total domains: {len(domains)}")
     results_log.append(f"- All domains: {domains}")
 
@@ -230,7 +248,7 @@ verdict = "PASS" if not failed else "FAIL"
 
 summary = f"\n{'=' * 60}\nRESULT: {verdict}  ({len(passed)}/{total} checks passed)"
 if failed:
-    summary += f"\nFailed checks:\n" + "\n".join(f"  - {f}" for f in failed)
+    summary += "\nFailed checks:\n" + "\n".join(f"  - {f}" for f in failed)
 print(summary)
 results_log.append(summary)
 

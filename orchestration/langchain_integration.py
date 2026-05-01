@@ -2,32 +2,31 @@
 Integration with LangChain and LlamaIndex for AI orchestration.
 """
 
-from typing import List, Dict, Any, Optional, Callable
-from langchain.embeddings.base import Embeddings
-from langchain.text_splitter import TextSplitter
-from langchain.vectorstores.base import VectorStore
-from langchain.schema import Document, BaseRetriever
-from langchain.callbacks.manager import CallbackManagerForRetrieverRun
-from langchain.tools import BaseTool
-from langchain.agents import Tool
-from llama_index.core import VectorStoreIndex, ServiceContext
-from llama_index.core.node_parser import NodeParser
-from llama_index.core.schema import NodeWithScore, TextNode
+from typing import Any, Optional
+
 import numpy as np
+from langchain.callbacks.manager import CallbackManagerForRetrieverRun
+from langchain.embeddings.base import Embeddings
+from langchain.schema import BaseRetriever, Document
+from langchain.text_splitter import TextSplitter
+from langchain.tools import BaseTool
+from langchain.vectorstores.base import VectorStore
+from llama_index.core.node_parser import NodeParser
+from llama_index.core.schema import TextNode
 
 
 class SIEXEmbeddings(Embeddings):
     """LangChain-compatible embeddings using SIE-X engine."""
 
-    def __init__(self, engine: 'SemanticIntelligenceEngine'):
+    def __init__(self, engine: "SemanticIntelligenceEngine"):
         self.engine = engine
 
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
         """Embed documents using SIE-X."""
         embeddings = self.engine._generate_embeddings_batch(texts)
         return embeddings.tolist()
 
-    def embed_query(self, text: str) -> List[float]:
+    def embed_query(self, text: str) -> list[float]:
         """Embed query using SIE-X."""
         embedding = self.engine._generate_embeddings_batch([text])[0]
         return embedding.tolist()
@@ -36,11 +35,11 @@ class SIEXEmbeddings(Embeddings):
 class SIEXTextSplitter(TextSplitter):
     """LangChain-compatible text splitter using SIE-X chunking."""
 
-    def __init__(self, engine: 'SemanticIntelligenceEngine'):
+    def __init__(self, engine: "SemanticIntelligenceEngine"):
         self.engine = engine
         super().__init__()
 
-    def split_text(self, text: str) -> List[str]:
+    def split_text(self, text: str) -> list[str]:
         """Split text using SIE-X chunking strategy."""
         chunks = self.engine.chunker.chunk(text)
         return chunks
@@ -49,17 +48,14 @@ class SIEXTextSplitter(TextSplitter):
 class SIEXVectorStore(VectorStore):
     """LangChain-compatible vector store using SIE-X."""
 
-    def __init__(self, engine: 'SemanticIntelligenceEngine'):
+    def __init__(self, engine: "SemanticIntelligenceEngine"):
         self.engine = engine
-        self.documents: List[Document] = []
-        self.embeddings_cache: Dict[str, np.ndarray] = {}
+        self.documents: list[Document] = []
+        self.embeddings_cache: dict[str, np.ndarray] = {}
 
     def add_texts(
-            self,
-            texts: List[str],
-            metadatas: Optional[List[Dict]] = None,
-            **kwargs
-    ) -> List[str]:
+        self, texts: list[str], metadatas: list[dict] | None = None, **kwargs
+    ) -> list[str]:
         """Add texts to vector store."""
         ids = []
         for i, text in enumerate(texts):
@@ -75,8 +71,8 @@ class SIEXVectorStore(VectorStore):
                 metadata={
                     **metadata,
                     "keywords": [kw.text for kw in keywords],
-                    "keyword_scores": {kw.text: kw.score for kw in keywords}
-                }
+                    "keyword_scores": {kw.text: kw.score for kw in keywords},
+                },
             )
             self.documents.append(doc)
 
@@ -89,12 +85,7 @@ class SIEXVectorStore(VectorStore):
 
         return ids
 
-    def similarity_search(
-            self,
-            query: str,
-            k: int = 4,
-            **kwargs
-    ) -> List[Document]:
+    def similarity_search(self, query: str, k: int = 4, **kwargs) -> list[Document]:
         """Search similar documents using SIE-X semantic search."""
         # Extract query keywords
         query_keywords = self.engine.extract(query, top_k=10)
@@ -106,13 +97,16 @@ class SIEXVectorStore(VectorStore):
             # Keyword overlap score
             doc_keywords = set(doc.metadata.get("keywords", []))
             query_kw_texts = set([kw.text for kw in query_keywords])
-            overlap_score = len(doc_keywords & query_kw_texts) / max(len(doc_keywords), len(query_kw_texts))
+            overlap_score = len(doc_keywords & query_kw_texts) / max(
+                len(doc_keywords), len(query_kw_texts)
+            )
 
             # Semantic similarity score
             doc_embedding = self.engine._generate_embeddings_batch([doc.page_content])[0]
-            semantic_score = float(np.dot(query_embedding, doc_embedding) / (
-                    np.linalg.norm(query_embedding) * np.linalg.norm(doc_embedding)
-            ))
+            semantic_score = float(
+                np.dot(query_embedding, doc_embedding)
+                / (np.linalg.norm(query_embedding) * np.linalg.norm(doc_embedding))
+            )
 
             # Combined score
             total_score = 0.3 * overlap_score + 0.7 * semantic_score
@@ -124,11 +118,7 @@ class SIEXVectorStore(VectorStore):
 
     @classmethod
     def from_texts(
-            cls,
-            texts: List[str],
-            embedding: Embeddings,
-            metadatas: Optional[List[dict]] = None,
-            **kwargs
+        cls, texts: list[str], embedding: Embeddings, metadatas: list[dict] | None = None, **kwargs
     ) -> "SIEXVectorStore":
         """Create vector store from texts."""
         # Extract engine from embeddings
@@ -144,12 +134,12 @@ class SIEXRetriever(BaseRetriever):
     """LangChain retriever using SIE-X for intelligent retrieval."""
 
     def __init__(
-            self,
-            engine: 'SemanticIntelligenceEngine',
-            vector_store: SIEXVectorStore,
-            use_keywords: bool = True,
-            use_clustering: bool = True,
-            rerank: bool = True
+        self,
+        engine: "SemanticIntelligenceEngine",
+        vector_store: SIEXVectorStore,
+        use_keywords: bool = True,
+        use_clustering: bool = True,
+        rerank: bool = True,
     ):
         self.engine = engine
         self.vector_store = vector_store
@@ -158,11 +148,8 @@ class SIEXRetriever(BaseRetriever):
         self.rerank = rerank
 
     def _get_relevant_documents(
-            self,
-            query: str,
-            *,
-            run_manager: Optional[CallbackManagerForRetrieverRun] = None
-    ) -> List[Document]:
+        self, query: str, *, run_manager: CallbackManagerForRetrieverRun | None = None
+    ) -> list[Document]:
         """Get relevant documents using SIE-X enhanced retrieval."""
         # Initial retrieval
         initial_docs = self.vector_store.similarity_search(query, k=20)
@@ -198,9 +185,11 @@ class SIEXRetriever(BaseRetriever):
                 cluster_overlap = 0
                 for doc_kw in doc_keywords_full:
                     for query_kw in query_keywords:
-                        if (doc_kw.semantic_cluster is not None and
-                                query_kw.semantic_cluster is not None and
-                                doc_kw.semantic_cluster == query_kw.semantic_cluster):
+                        if (
+                            doc_kw.semantic_cluster is not None
+                            and query_kw.semantic_cluster is not None
+                            and doc_kw.semantic_cluster == query_kw.semantic_cluster
+                        ):
                             cluster_overlap += 1
 
                 score += cluster_overlap * 0.1
@@ -221,18 +210,18 @@ class SIEXRetriever(BaseRetriever):
             "Input should be the text to analyze."
         )
 
-        def __init__(self, engine: 'SemanticIntelligenceEngine'):
+        def __init__(self, engine: "SemanticIntelligenceEngine"):
             super().__init__()
             self.engine = engine
 
         def _run(self, text: str, run_manager: Optional = None) -> str:
             """Run keyword extraction."""
-            keywords = self.engine.extract(text, top_k=15, output_format='json')
+            keywords = self.engine.extract(text, top_k=15, output_format="json")
             return json.dumps(keywords, indent=2)
 
         async def _arun(self, text: str, run_manager: Optional = None) -> str:
             """Run keyword extraction asynchronously."""
-            keywords = await self.engine.extract_async(text, top_k=15, output_format='json')
+            keywords = await self.engine.extract_async(text, top_k=15, output_format="json")
             return json.dumps(keywords, indent=2)
 
     class SIEXMultiDocTool(BaseTool):
@@ -244,7 +233,7 @@ class SIEXRetriever(BaseRetriever):
             "Input should be a JSON array of document texts."
         )
 
-        def __init__(self, engine: 'SemanticIntelligenceEngine'):
+        def __init__(self, engine: "SemanticIntelligenceEngine"):
             super().__init__()
             self.engine = engine
 
@@ -254,11 +243,11 @@ class SIEXRetriever(BaseRetriever):
             if not isinstance(documents, list):
                 return "Error: Input must be a JSON array of document texts"
 
-            results = asyncio.run(self.engine.extract_multiple_advanced(
-                texts=documents,
-                top_k_common=10,
-                top_k_distinctive=5
-            ))
+            results = asyncio.run(
+                self.engine.extract_multiple_advanced(
+                    texts=documents, top_k_common=10, top_k_distinctive=5
+                )
+            )
 
             return json.dumps(results, indent=2)
 
@@ -266,16 +255,13 @@ class SIEXRetriever(BaseRetriever):
     class SIEXNodeParser(NodeParser):
         """LlamaIndex node parser using SIE-X chunking."""
 
-        def __init__(self, engine: 'SemanticIntelligenceEngine'):
+        def __init__(self, engine: "SemanticIntelligenceEngine"):
             self.engine = engine
             super().__init__()
 
         def get_nodes_from_documents(
-                self,
-                documents: List[Document],
-                show_progress: bool = False,
-                **kwargs
-        ) -> List[TextNode]:
+            self, documents: list[Document], show_progress: bool = False, **kwargs
+        ) -> list[TextNode]:
             """Parse documents into nodes using SIE-X."""
             nodes = []
 
@@ -295,11 +281,9 @@ class SIEXRetriever(BaseRetriever):
                             "chunk_index": chunk_idx,
                             "keywords": [kw.text for kw in keywords],
                             "keyword_scores": {kw.text: kw.score for kw in keywords},
-                            "doc_id": doc.doc_id or f"doc_{doc_idx}"
+                            "doc_id": doc.doc_id or f"doc_{doc_idx}",
                         },
-                        relationships={
-                            "SOURCE": doc.doc_id or f"doc_{doc_idx}"
-                        }
+                        relationships={"SOURCE": doc.doc_id or f"doc_{doc_idx}"},
                     )
                     nodes.append(node)
 
@@ -309,10 +293,10 @@ class SIEXRetriever(BaseRetriever):
         """Advanced query engine combining SIE-X with LLMs."""
 
         def __init__(
-                self,
-                engine: 'SemanticIntelligenceEngine',
-                llm: Any,  # LangChain LLM
-                vector_store: Optional[SIEXVectorStore] = None
+            self,
+            engine: "SemanticIntelligenceEngine",
+            llm: Any,  # LangChain LLM
+            vector_store: SIEXVectorStore | None = None,
         ):
             self.engine = engine
             self.llm = llm
@@ -320,11 +304,8 @@ class SIEXRetriever(BaseRetriever):
             self.retriever = SIEXRetriever(engine, self.vector_store)
 
         async def query(
-                self,
-                question: str,
-                use_keywords: bool = True,
-                use_context: bool = True
-        ) -> Dict[str, Any]:
+            self, question: str, use_keywords: bool = True, use_context: bool = True
+        ) -> dict[str, Any]:
             """Answer question using SIE-X enhanced retrieval."""
             # Extract question keywords for better understanding
             question_keywords = await self.engine.extract_async(question, top_k=10)
@@ -365,10 +346,9 @@ class SIEXRetriever(BaseRetriever):
                 "question_keywords": [kw.to_dict() for kw in question_keywords],
                 "answer_keywords": [kw.to_dict() for kw in answer_keywords],
                 "sources": [
-                    {
-                        "content": doc.page_content[:200] + "...",
-                        "metadata": doc.metadata
-                    }
+                    {"content": doc.page_content[:200] + "...", "metadata": doc.metadata}
                     for doc in relevant_docs
-                ] if use_context else []
+                ]
+                if use_context
+                else [],
             }

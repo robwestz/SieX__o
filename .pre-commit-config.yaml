@@ -1,0 +1,36 @@
+fail_fast: false
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.4.10
+    hooks:
+      - id: ruff
+        args: [--fix]
+        stages: [commit]
+        exclude: ^(graphify-5|inaktuella|tests copy|\.archive)/
+      - id: ruff-format
+        stages: [commit]
+        exclude: ^(graphify-5|inaktuella|tests copy|\.archive)/
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-yaml
+        stages: [commit]
+      - id: check-toml
+        stages: [commit]
+      - id: check-json
+        stages: [commit]
+      - id: check-merge-conflict
+        stages: [commit]
+      - id: mixed-line-ending
+        stages: [commit]
+        args: [--fix=lf]
+      - id: check-added-large-files
+        stages: [commit]
+      - id: end-of-file-fixer
+        stages: [commit]
+        exclude: ^(graphify-5|inaktuella|tests copy|\.archive)/
+      - id: trailing-whitespace
+        stages: [commit]
+        exclude: ^(graphify-5|inaktuella|tests copy|\.archive)/

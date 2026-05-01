@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 SIE-X Configuration Management
 ================================
@@ -43,7 +42,6 @@ from __future__ import annotations
 import logging
 import os
 import secrets
-from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -52,8 +50,8 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 try:
-    from pydantic_settings import BaseSettings
     from pydantic import field_validator
+    from pydantic_settings import BaseSettings
 
     _USE_PYDANTIC_SETTINGS = True
     logger.debug("SIE-X config: using pydantic-settings BaseSettings")
@@ -71,6 +69,7 @@ except ImportError:  # pragma: no cover
 # ---------------------------------------------------------------------------
 # Config model
 # ---------------------------------------------------------------------------
+
 
 class SIEXConfig(BaseSettings):
     """
@@ -190,7 +189,7 @@ class SIEXConfig(BaseSettings):
     # Production: set SIEX_API_CORS_ORIGINS explicitly, e.g.:
     #   SIEX_API_CORS_ORIGINS=["https://app.example.com"]
     # Development: auto-populated with localhost origins when left empty.
-    api_cors_origins: List[str] = []
+    api_cors_origins: list[str] = []
 
     # ------------------------------------------------------------------
     # Cache
@@ -211,8 +210,8 @@ class SIEXConfig(BaseSettings):
     # Telemetry
     # ------------------------------------------------------------------
     telemetry_enabled: bool = False
-    prometheus_port: Optional[int] = None
-    otel_endpoint: Optional[str] = None
+    prometheus_port: int | None = None
+    otel_endpoint: str | None = None
 
     # ------------------------------------------------------------------
     # A/B Testing
@@ -256,9 +255,7 @@ class SIEXConfig(BaseSettings):
         allowed = {"FAST", "BALANCED", "ADVANCED", "ULTRA"}
         upper = v.upper()
         if upper not in allowed:
-            raise ValueError(
-                f"engine_mode must be one of {sorted(allowed)}, got {v!r}"
-            )
+            raise ValueError(f"engine_mode must be one of {sorted(allowed)}, got {v!r}")
         return upper
 
     @field_validator("min_confidence")
@@ -281,15 +278,14 @@ class SIEXConfig(BaseSettings):
         allowed = {"development", "staging", "production"}
         lower = v.lower()
         if lower not in allowed:
-            raise ValueError(
-                f"environment must be one of {sorted(allowed)}, got {v!r}"
-            )
+            raise ValueError(f"environment must be one of {sorted(allowed)}, got {v!r}")
         return lower
 
     @field_validator("audit_hash_algorithm")
     @classmethod
     def _validate_hash_algorithm(cls, v: str) -> str:
         import hashlib
+
         available = hashlib.algorithms_available
         if v not in available:
             raise ValueError(
@@ -302,6 +298,7 @@ class SIEXConfig(BaseSettings):
 # ---------------------------------------------------------------------------
 # Manual env-var fallback (only used when pydantic-settings is absent)
 # ---------------------------------------------------------------------------
+
 
 def _load_from_env() -> SIEXConfig:  # pragma: no cover
     """
@@ -365,7 +362,7 @@ def _load_from_env() -> SIEXConfig:  # pragma: no cover
 # Singleton getter
 # ---------------------------------------------------------------------------
 
-_config_instance: Optional[SIEXConfig] = None
+_config_instance: SIEXConfig | None = None
 
 
 def _apply_security_defaults(cfg: SIEXConfig) -> None:

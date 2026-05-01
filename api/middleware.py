@@ -4,23 +4,20 @@ API middleware for auth, rate limiting, and request tracking.
 Uses FallbackCache for Redis/Memcached with graceful degradation.
 """
 
-from typing import Optional, Dict, Any, Callable
-from datetime import datetime, timedelta
-import json
-import time
-import logging
-import jwt
-from fastapi import Request, HTTPException, Depends
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from starlette.middleware.base import BaseHTTPMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
-from slowapi.errors import RateLimitExceeded
-from dataclasses import dataclass
 import hashlib
-import structlog
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
-from sie_x.cache.redis_cache import FallbackCache, CacheBackend
+import jwt
+import structlog
+from fastapi import HTTPException, Request
+from fastapi.security import HTTPBearer
+from sie_x.cache.redis_cache import CacheBackend
+from slowapi import Limiter
+from slowapi.util import get_remote_address
+from starlette.middleware.base import BaseHTTPMiddleware
 
 # Set up logger
 logger = structlog.get_logger()
@@ -35,6 +32,7 @@ limiter = Limiter(key_func=get_remote_address)
 @dataclass
 class AuthConfig:
     """Authentication configuration."""
+
     jwt_secret: str
     jwt_algorithm: str = "HS256"
     token_expiry: int = 3600  # 1 hour
@@ -85,7 +83,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))
 
-    async def _verify_jwt(self, token: str) -> Dict[str, Any]:
+    async def _verify_jwt(self, token: str) -> dict[str, Any]:
         """Verify JWT token with cache support."""
         # Check if token is blacklisted (graceful degradation if cache unavailable)
         if self.cache and self.cache.is_available:
@@ -93,11 +91,7 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
             if blacklisted:
                 raise HTTPException(status_code=401, detail="Token revoked")
 
-        payload = jwt.decode(
-            token,
-            self.config.jwt_secret,
-            algorithms=[self.config.jwt_algorithm]
-        )
+        payload = jwt.decode(token, self.config.jwt_secret, algorithms=[self.config.jwt_algorithm])
 
         # Verify expiration
         if payload.get("exp", 0) < datetime.utcnow().timestamp():
@@ -105,13 +99,10 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
 
         return payload
 
-    async def _verify_api_key(self, api_key: str) -> Dict[str, Any]:
+    async def _verify_api_key(self, api_key: str) -> dict[str, Any]:
         """Verify API key against cache (Redis/Memcached)."""
         if not self.cache or not self.cache.is_available:
-            raise HTTPException(
-                status_code=503,
-                detail="Authentication cache unavailable"
-            )
+            raise HTTPException(status_code=503, detail="Authentication cache unavailable")
 
         key_hash = hashlib.sha256(api_key.encode()).hexdigest()
         user_data = await self.cache.get(f"api_key:{key_hash}")
@@ -131,12 +122,12 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     """
 
     def __init__(
-            self,
-            app,
-            cache: CacheBackend,
-            default_limit: str = "100/hour",
-            burst_limit: str = "10/minute",
-            skip_if_unavailable: bool = True
+        self,
+        app,
+        cache: CacheBackend,
+        default_limit: str = "100/hour",
+        burst_limit: str = "10/minute",
+        skip_if_unavailable: bool = True,
     ):
         super().__init__(app)
         self.cache = cache
@@ -151,13 +142,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 logger.warning("Rate limiting skipped: cache unavailable")
                 return await call_next(request)
             else:
-                raise HTTPException(
-                    status_code=503,
-                    detail="Rate limiting unavailable"
-                )
+                raise HTTPException(status_code=503, detail="Rate limiting unavailable")
 
         # Get user identifier
-        user_id = getattr(request.state, 'user', {}).get('id', 'anonymous')
+        user_id = getattr(request.state, "user", {}).get("id", "anonymous")
         client_ip = request.client.host
 
         # Create rate limit keys
@@ -180,20 +168,20 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 await self.cache.expire(minute_key, 60)
 
             # Parse limits
-            hour_limit = int(self.default_limit.split('/')[0])
-            minute_limit = int(self.burst_limit.split('/')[0])
+            hour_limit = int(self.default_limit.split("/")[0])
+            minute_limit = int(self.burst_limit.split("/")[0])
 
             # Check if exceeded
             if hour_count > hour_limit:
                 raise HTTPException(
                     status_code=429,
-                    detail=f"Rate limit exceeded: {hour_count}/{hour_limit} per hour"
+                    detail=f"Rate limit exceeded: {hour_count}/{hour_limit} per hour",
                 )
 
             if minute_count > minute_limit:
                 raise HTTPException(
                     status_code=429,
-                    detail=f"Burst limit exceeded: {minute_count}/{minute_limit} per minute"
+                    detail=f"Burst limit exceeded: {minute_count}/{minute_limit} per minute",
                 )
 
             # Add headers
@@ -228,7 +216,7 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
                 "request_started",
                 method=request.method,
                 path=request.url.path,
-                client_ip=request.client.host
+                client_ip=request.client.host,
             )
 
             # Process
@@ -242,7 +230,7 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
                 method=request.method,
                 path=request.url.path,
                 status_code=response.status_code,
-                duration=duration
+                duration=duration,
             )
 
             # Add headers

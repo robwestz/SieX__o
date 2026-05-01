@@ -44,11 +44,9 @@ Or with custom weight:
 from __future__ import annotations
 
 import re
-from typing import Dict, List
 
-from sie_x.transformers.base import BaseTransformer
 from sie_x.core.models import Keyword
-
+from sie_x.transformers.base import BaseTransformer
 
 # ---------------------------------------------------------------------------
 # Jargon / complexity patterns
@@ -163,6 +161,7 @@ def _readability_score(text: str) -> float:
 # Transformer
 # ---------------------------------------------------------------------------
 
+
 class ReadabilityTransformer(BaseTransformer):
     """
     Re-ranks extracted keywords by plain-language readability.
@@ -195,13 +194,9 @@ class ReadabilityTransformer(BaseTransformer):
     ) -> None:
         super().__init__()
         if not 0.0 <= readability_weight <= 1.0:
-            raise ValueError(
-                f"readability_weight must be in [0.0, 1.0], got {readability_weight}"
-            )
+            raise ValueError(f"readability_weight must be in [0.0, 1.0], got {readability_weight}")
         if min_readability < 0.0 or min_readability > 1.0:
-            raise ValueError(
-                f"min_readability must be in [0.0, 1.0], got {min_readability}"
-            )
+            raise ValueError(f"min_readability must be in [0.0, 1.0], got {min_readability}")
         self.readability_weight = readability_weight
         self.top_k = top_k
         self.min_readability = min_readability
@@ -213,7 +208,7 @@ class ReadabilityTransformer(BaseTransformer):
     def get_domain(self) -> str:
         return "readability"
 
-    def transform_extraction(self, keywords: List[Keyword]) -> List[Keyword]:
+    def transform_extraction(self, keywords: list[Keyword]) -> list[Keyword]:
         """
         Score each keyword for readability, blend with original score, re-rank.
 
@@ -224,7 +219,7 @@ class ReadabilityTransformer(BaseTransformer):
         if not keywords:
             return keywords
 
-        results: List[Keyword] = []
+        results: list[Keyword] = []
 
         for kw in keywords:
             r_score = _readability_score(kw.text)
@@ -234,10 +229,7 @@ class ReadabilityTransformer(BaseTransformer):
                 continue
 
             # Blend scores
-            blended = (
-                (1.0 - self.readability_weight) * kw.score
-                + self.readability_weight * r_score
-            )
+            blended = (1.0 - self.readability_weight) * kw.score + self.readability_weight * r_score
             # Clamp to valid range
             blended = min(1.0, max(0.0, blended))
 
@@ -262,7 +254,7 @@ class ReadabilityTransformer(BaseTransformer):
 
         return results
 
-    def get_explanation_hooks(self) -> Dict[str, object]:
+    def get_explanation_hooks(self) -> dict[str, object]:
         """Expose readability score as an XAI hook."""
         return {
             "readability_reason": lambda kw: (

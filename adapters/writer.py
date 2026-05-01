@@ -85,11 +85,24 @@ _ENTITY_THRESHOLD = 0.65
 # ---------------------------------------------------------------------------
 
 _CHATGPTISMS = [
-    "delve", "landscape", "in conclusion", "it's worth noting",
-    "it is important to note", "at the end of the day", "game-changer",
-    "ever-evolving", "dive deep", "in today's world", "needless to say",
-    "to summarize", "as we can see", "it goes without saying",
-    "in summary", "utilize", "leverage (as a verb)", "impactful",
+    "delve",
+    "landscape",
+    "in conclusion",
+    "it's worth noting",
+    "it is important to note",
+    "at the end of the day",
+    "game-changer",
+    "ever-evolving",
+    "dive deep",
+    "in today's world",
+    "needless to say",
+    "to summarize",
+    "as we can see",
+    "it goes without saying",
+    "in summary",
+    "utilize",
+    "leverage (as a verb)",
+    "impactful",
 ]
 
 # ---------------------------------------------------------------------------
@@ -364,15 +377,16 @@ _ANTI_DETECTION_GENRE: dict[str, list[dict[str, str]]] = {
 # ---------------------------------------------------------------------------
 
 _GENRE_LENGTH: dict[str, dict[str, int]] = {
-    "guest-post":           {"min": 1200, "target": 1500, "max": 1800},
-    "long-form-essay":      {"min": 2000, "target": 2600, "max": 3500},
-    "product-announcement": {"min": 400,  "target": 550,  "max": 700},
-    "general":              {"min": 800,  "target": 1100, "max": 1500},
+    "guest-post": {"min": 1200, "target": 1500, "max": 1800},
+    "long-form-essay": {"min": 2000, "target": 2600, "max": 3500},
+    "product-announcement": {"min": 400, "target": 550, "max": 700},
+    "general": {"min": 800, "target": 1100, "max": 1500},
 }
 
 # ---------------------------------------------------------------------------
 # Structural scaffolding builders per genre
 # ---------------------------------------------------------------------------
+
 
 def _make_guest_post_scaffold(clusters: list[list[str]]) -> list[dict[str, Any]]:
     def cluster(i: int) -> list[str]:
@@ -579,6 +593,7 @@ def _make_general_scaffold(clusters: list[list[str]]) -> list[dict[str, Any]]:
 # WriterAdapter
 # ---------------------------------------------------------------------------
 
+
 class WriterAdapter(BaseAdapter):
     """
     Genre-aware adapter that produces writer-tool-grade smart_constraints.
@@ -628,9 +643,7 @@ class WriterAdapter(BaseAdapter):
         entity_threshold: float = _ENTITY_THRESHOLD,
     ) -> None:
         if genre not in GENRES:
-            logger.warning(
-                "WriterAdapter: unknown genre %r, falling back to 'general'", genre
-            )
+            logger.warning("WriterAdapter: unknown genre %r, falling back to 'general'", genre)
             genre = "general"
         self.genre = genre
         self._top_k = top_k
@@ -646,10 +659,10 @@ class WriterAdapter(BaseAdapter):
 
     def get_prompt_template_path(self) -> Path | None:
         template_map = {
-            "guest-post":           "writer_guest_post.md",
-            "long-form-essay":      "writer_long_form_essay.md",
+            "guest-post": "writer_guest_post.md",
+            "long-form-essay": "writer_long_form_essay.md",
             "product-announcement": "writer_product_announcement.md",
-            "general":              "writer_guest_post.md",
+            "general": "writer_guest_post.md",
         }
         filename = template_map[self.genre]
         return Path(__file__).parent.parent / "prompts" / filename
@@ -714,16 +727,16 @@ class WriterAdapter(BaseAdapter):
         # --- Assemble all 10 constraint fields ---
         constraints: dict[str, Any] = {
             # 6 base fields (length_guidance overridden with genre values)
-            "semantic_keywords":      base_constraints["semantic_keywords"],
-            "must_mention_entities":  base_constraints["must_mention_entities"],
-            "tone":                   base_constraints["tone"],
-            "structural_hints":       base_constraints["structural_hints"],
-            "source_requirements":    base_constraints["source_requirements"],
-            "length_guidance":        length_guidance,
+            "semantic_keywords": base_constraints["semantic_keywords"],
+            "must_mention_entities": base_constraints["must_mention_entities"],
+            "tone": base_constraints["tone"],
+            "structural_hints": base_constraints["structural_hints"],
+            "source_requirements": base_constraints["source_requirements"],
+            "length_guidance": length_guidance,
             # 4 writer-specific fields
-            "genre_conventions":      genre_conventions,
-            "anti_detection_rules":   anti_detection_rules,
-            "source_grounding":       source_grounding,
+            "genre_conventions": genre_conventions,
+            "anti_detection_rules": anti_detection_rules,
+            "source_grounding": source_grounding,
             "structural_scaffolding": structural_scaffolding,
         }
 
@@ -731,9 +744,10 @@ class WriterAdapter(BaseAdapter):
         semantic_kws = base_constraints["semantic_keywords"]
         primary_topic = semantic_kws[0]["text"] if semantic_kws else "the topic"
         keyword_list = ", ".join(k["text"] for k in semantic_kws[:8])
-        entity_list = ", ".join(
-            e["text"] for e in base_constraints["must_mention_entities"][:5]
-        ) or "none identified"
+        entity_list = (
+            ", ".join(e["text"] for e in base_constraints["must_mention_entities"][:5])
+            or "none identified"
+        )
         must_cite_str = ", ".join(source_grounding["must_cite"][:5]) or "none"
         verify_str = ", ".join(source_grounding["verify_before_publish"][:5]) or "none"
         scaffolding_lines = "\n".join(
@@ -744,47 +758,50 @@ class WriterAdapter(BaseAdapter):
             f"- [{r['rule']}] {r['instruction']}" for r in anti_detection_rules
         )
         conventions_str = "\n".join(
-            f"- {k}: {v}" for k, v in genre_conventions.items()
-            if isinstance(v, str)
+            f"- {k}: {v}" for k, v in genre_conventions.items() if isinstance(v, str)
         )
 
         prompt_variables: dict[str, Any] = {
-            "PRIMARY_TOPIC":          primary_topic,
-            "KEYWORD_LIST":           keyword_list,
-            "ENTITY_LIST":            entity_list,
-            "TONE":                   base_constraints["tone"],
-            "WORD_COUNT_TARGET":      str(length_guidance["target"]),
-            "WORD_COUNT_MIN":         str(length_guidance["min"]),
-            "WORD_COUNT_MAX":         str(length_guidance["max"]),
-            "SOURCE_REQUIREMENTS":    ", ".join(base_constraints["source_requirements"][:5]) or "none",
-            "TARGET_AUDIENCE":        str(context.get("target_audience", "professional readers")),
-            "PLATFORM":               str(context.get("platform", "industry blog")),
-            "GENRE":                  genre,
-            "GENRE_SECTION_COUNT":    genre_conventions.get("section_count", "4–6 sections"),
+            "PRIMARY_TOPIC": primary_topic,
+            "KEYWORD_LIST": keyword_list,
+            "ENTITY_LIST": entity_list,
+            "TONE": base_constraints["tone"],
+            "WORD_COUNT_TARGET": str(length_guidance["target"]),
+            "WORD_COUNT_MIN": str(length_guidance["min"]),
+            "WORD_COUNT_MAX": str(length_guidance["max"]),
+            "SOURCE_REQUIREMENTS": ", ".join(base_constraints["source_requirements"][:5]) or "none",
+            "TARGET_AUDIENCE": str(context.get("target_audience", "professional readers")),
+            "PLATFORM": str(context.get("platform", "industry blog")),
+            "GENRE": genre,
+            "GENRE_SECTION_COUNT": genre_conventions.get("section_count", "4–6 sections"),
             "STRUCTURAL_SCAFFOLDING": scaffolding_lines,
-            "ANTI_DETECTION_RULES":   anti_rules_str,
-            "GENRE_CONVENTIONS":      conventions_str,
-            "MUST_CITE":              must_cite_str,
-            "VERIFY_BEFORE_PUBLISH":  verify_str,
-            "TARGET_URL":             str(context.get("target_url", "")),
-            "AUDIENCE_PERSONA":       str(context.get("audience_persona", "informed professional")),
-            "REQUIRED_CITATIONS":     str(
-                {"guest-post": 2, "long-form-essay": 4, "product-announcement": 0, "general": 2}
-                .get(genre, 2)
+            "ANTI_DETECTION_RULES": anti_rules_str,
+            "GENRE_CONVENTIONS": conventions_str,
+            "MUST_CITE": must_cite_str,
+            "VERIFY_BEFORE_PUBLISH": verify_str,
+            "TARGET_URL": str(context.get("target_url", "")),
+            "AUDIENCE_PERSONA": str(context.get("audience_persona", "informed professional")),
+            "REQUIRED_CITATIONS": str(
+                {
+                    "guest-post": 2,
+                    "long-form-essay": 4,
+                    "product-announcement": 0,
+                    "general": 2,
+                }.get(genre, 2)
             ),
         }
 
         metadata: dict[str, Any] = {
-            "genre":                      genre,
-            "keyword_count_raw":          len(keywords),
-            "keyword_count_used":         len(semantic_kws),
-            "entity_count":               len(base_constraints["must_mention_entities"]),
-            "must_cite_count":            len(source_grounding["must_cite"]),
+            "genre": genre,
+            "keyword_count_raw": len(keywords),
+            "keyword_count_used": len(semantic_kws),
+            "entity_count": len(base_constraints["must_mention_entities"]),
+            "must_cite_count": len(source_grounding["must_cite"]),
             "verify_before_publish_count": len(source_grounding["verify_before_publish"]),
-            "anti_detection_rule_count":  len(anti_detection_rules),
-            "scaffold_section_count":     len(structural_scaffolding),
-            "pipeline_name":              result.pipeline_name,
-            "pipeline_errors":            result.errors,
+            "anti_detection_rule_count": len(anti_detection_rules),
+            "scaffold_section_count": len(structural_scaffolding),
+            "pipeline_name": result.pipeline_name,
+            "pipeline_errors": result.errors,
         }
 
         logger.debug(
@@ -885,9 +902,7 @@ class WriterAdapter(BaseAdapter):
             "verify_before_publish": verify[:10],
         }
 
-    def _build_keyword_clusters(
-        self, keywords: list[Keyword], genre: str
-    ) -> list[list[str]]:
+    def _build_keyword_clusters(self, keywords: list[Keyword], genre: str) -> list[list[str]]:
         """
         Distribute keywords into genre-appropriate section buckets.
 
@@ -912,8 +927,17 @@ class WriterAdapter(BaseAdapter):
             by_type[kw.type].append(kw.text)
 
         priority_order = [
-            "ORG", "PERSON", "PRODUCT", "CONCEPT", "TECHNOLOGY",
-            "FIELD", "METHOD", "TOOL", "STAT", "FINDING", "CLAIM",
+            "ORG",
+            "PERSON",
+            "PRODUCT",
+            "CONCEPT",
+            "TECHNOLOGY",
+            "FIELD",
+            "METHOD",
+            "TOOL",
+            "STAT",
+            "FINDING",
+            "CLAIM",
         ]
         flat: list[str] = []
         for t in priority_order:
@@ -927,15 +951,13 @@ class WriterAdapter(BaseAdapter):
 
         return clusters
 
-    def _build_scaffolding(
-        self, genre: str, clusters: list[list[str]]
-    ) -> list[dict[str, Any]]:
+    def _build_scaffolding(self, genre: str, clusters: list[list[str]]) -> list[dict[str, Any]]:
         """Call the genre-specific scaffold builder."""
         builders = {
-            "guest-post":           _make_guest_post_scaffold,
-            "long-form-essay":      _make_essay_scaffold,
+            "guest-post": _make_guest_post_scaffold,
+            "long-form-essay": _make_essay_scaffold,
             "product-announcement": _make_announcement_scaffold,
-            "general":              _make_general_scaffold,
+            "general": _make_general_scaffold,
         }
         return builders.get(genre, _make_general_scaffold)(clusters)
 
@@ -956,14 +978,18 @@ class WriterAdapter(BaseAdapter):
 
 AdapterRegistry.register("writer-general", WriterAdapter)
 
+
 def _factory_guest_post() -> WriterAdapter:
     return WriterAdapter("guest-post")
+
 
 def _factory_essay() -> WriterAdapter:
     return WriterAdapter("long-form-essay")
 
+
 def _factory_announcement() -> WriterAdapter:
     return WriterAdapter("product-announcement")
+
 
 AdapterRegistry.register("writer-guest-post", _factory_guest_post)
 AdapterRegistry.register("writer-long-form-essay", _factory_essay)
@@ -971,5 +997,10 @@ AdapterRegistry.register("writer-product-announcement", _factory_announcement)
 
 logger.debug(
     "WriterAdapter: registered domains: %s",
-    ["writer-general", "writer-guest-post", "writer-long-form-essay", "writer-product-announcement"],
+    [
+        "writer-general",
+        "writer-guest-post",
+        "writer-long-form-essay",
+        "writer-product-announcement",
+    ],
 )

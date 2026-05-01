@@ -2,8 +2,8 @@
 Advanced document chunking with semantic boundaries.
 """
 
-from typing import List, Optional, Tuple
 import numpy as np
+
 from transformers import PreTrainedTokenizer
 
 
@@ -11,18 +11,18 @@ class DocumentChunker:
     """Intelligent document chunking with overlap and semantic boundaries."""
 
     def __init__(
-            self,
-            max_tokens: int = 512,
-            overlap_ratio: float = 0.1,
-            tokenizer: Optional[PreTrainedTokenizer] = None,
-            respect_sentences: bool = True
+        self,
+        max_tokens: int = 512,
+        overlap_ratio: float = 0.1,
+        tokenizer: PreTrainedTokenizer | None = None,
+        respect_sentences: bool = True,
     ):
         self.max_tokens = max_tokens
         self.overlap_tokens = int(max_tokens * overlap_ratio)
         self.tokenizer = tokenizer
         self.respect_sentences = respect_sentences
 
-    def chunk(self, text: str) -> List[str]:
+    def chunk(self, text: str) -> list[str]:
         """Chunk document into overlapping segments."""
         # Tokenize
         tokens = self.tokenizer.encode(text, add_special_tokens=False)
@@ -47,8 +47,7 @@ class DocumentChunker:
             # Adjust for sentence boundary
             if boundaries and end < len(tokens):
                 # Find nearest sentence boundary
-                nearest = min(boundaries,
-                              key=lambda x: abs(x - end) if x <= end else float('inf'))
+                nearest = min(boundaries, key=lambda x: abs(x - end) if x <= end else float("inf"))
                 if nearest > start:
                     end = nearest
 
@@ -66,7 +65,7 @@ class DocumentChunker:
 
         return chunks
 
-    def _find_sentence_boundaries(self, text: str, tokens: List[int]) -> List[int]:
+    def _find_sentence_boundaries(self, text: str, tokens: list[int]) -> list[int]:
         """Find token positions that correspond to sentence boundaries."""
         # Simple implementation - would use spaCy in production
         boundaries = []
@@ -74,7 +73,7 @@ class DocumentChunker:
         decoded_tokens = [self.tokenizer.decode([t]) for t in tokens]
 
         for i, token_text in enumerate(decoded_tokens):
-            if any(punct in token_text for punct in ['.', '!', '?']):
+            if any(punct in token_text for punct in [".", "!", "?"]):
                 boundaries.append(i + 1)
 
         return boundaries
@@ -87,7 +86,7 @@ class SlidingWindowChunker(DocumentChunker):
         super().__init__(*args, **kwargs)
         self.adaptive_size = adaptive_size
 
-    def chunk(self, text: str) -> List[str]:
+    def chunk(self, text: str) -> list[str]:
         """Chunk with adaptive window sizing based on content density."""
         if not self.adaptive_size:
             return super().chunk(text)
@@ -102,7 +101,7 @@ class SlidingWindowChunker(DocumentChunker):
 
         while start < len(tokens):
             # Determine chunk size based on local density
-            local_density = np.mean(densities[start:start + 50])
+            local_density = np.mean(densities[start : start + 50])
             chunk_size = int(self.max_tokens * (0.7 + 0.3 * local_density))
 
             end = min(start + chunk_size, len(tokens))
@@ -115,7 +114,7 @@ class SlidingWindowChunker(DocumentChunker):
 
         return chunks
 
-    def _calculate_token_densities(self, tokens: List[int]) -> np.ndarray:
+    def _calculate_token_densities(self, tokens: list[int]) -> np.ndarray:
         """Calculate information density for each token."""
         # Simplified: use token frequency as proxy for density
         token_counts = {}
@@ -124,9 +123,6 @@ class SlidingWindowChunker(DocumentChunker):
 
         # Inverse frequency as density (rare = dense)
         max_count = max(token_counts.values())
-        densities = [
-            1.0 - (token_counts[token] / max_count)
-            for token in tokens
-        ]
+        densities = [1.0 - (token_counts[token] / max_count) for token in tokens]
 
         return np.array(densities)

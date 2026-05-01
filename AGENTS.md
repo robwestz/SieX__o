@@ -31,6 +31,7 @@ one product surface. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the domain map
 | Task | Command |
 |---|---|
 | Install dev deps | `pip install -e ".[dev,graph]"` |
+| Install git hooks | `pre-commit install` (run once after cloning) |
 | Run tests | `pytest tests/test_engine.py -v` |
 | Lint | `ruff check .` |
 | Format | `ruff format .` |
@@ -49,6 +50,7 @@ The full test gate runs in CI — see `.github/workflows/ci.yml`.
 | Integration contract (graph + extract pipeline) | [`docs/references/INTEGRATION_INTERFACE.md`](docs/references/INTEGRATION_INTERFACE.md) |
 | Phased plan, open questions | [`docs/exec-plans/active/task_plan.md`](docs/exec-plans/active/task_plan.md) |
 | graphify-5's own agent rules | [`graphify-5/AGENTS.md`](graphify-5/AGENTS.md) |
+| Plugin API (query post-processing) | [`sie_x_graphify/plugins/`](sie_x_graphify/plugins/) — see `PluginRegistry` docstring for a minimal example |
 
 ## Open architectural questions
 

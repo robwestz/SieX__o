@@ -5,8 +5,8 @@ Real-time streaming extraction pipeline.
 import asyncio
 import json
 import logging
-from typing import AsyncIterator, Optional, Dict, Any, List
 from dataclasses import dataclass
+from typing import Any
 
 try:
     import redis.asyncio as aioredis
@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 @dataclass
 class StreamConfig:
     """Streaming configuration."""
-    kafka_brokers: List[str]
+
+    kafka_brokers: list[str]
     input_topic: str
     output_topic: str
     redis_url: str
@@ -67,12 +68,12 @@ class StreamingPipeline:
         self.consumer = AIOKafkaConsumer(
             self.config.input_topic,
             bootstrap_servers=self.config.kafka_brokers,
-            value_deserializer=lambda v: msgpack.unpackb(v, raw=False)
+            value_deserializer=lambda v: msgpack.unpackb(v, raw=False),
         )
 
         self.producer = AIOKafkaProducer(
             bootstrap_servers=self.config.kafka_brokers,
-            value_serializer=lambda v: msgpack.packb(v, use_bin_type=True)
+            value_serializer=lambda v: msgpack.packb(v, use_bin_type=True),
         )
 
         self.redis = await aioredis.from_url(self.config.redis_url)
@@ -117,8 +118,8 @@ class StreamingPipeline:
 
                 # Process batch if full or timeout
                 should_process = (
-                        len(batch) >= self.config.batch_size or
-                        asyncio.get_event_loop().time() - last_batch_time > self.config.batch_timeout
+                    len(batch) >= self.config.batch_size
+                    or asyncio.get_event_loop().time() - last_batch_time > self.config.batch_timeout
                 )
 
                 if should_process and batch:
@@ -130,16 +131,16 @@ class StreamingPipeline:
             logger.error(f"Worker {worker_id} error: {e}")
             raise
 
-    async def _process_batch(self, messages: List[Any], worker_id: int):
+    async def _process_batch(self, messages: list[Any], worker_id: int):
         """Process a batch of messages."""
         logger.info(f"Worker {worker_id} processing batch of {len(messages)}")
 
         for msg in messages:
             try:
                 # Extract document
-                doc_id = msg.value.get('id')
-                text = msg.value.get('text')
-                options = msg.value.get('options', {})
+                doc_id = msg.value.get("id")
+                text = msg.value.get("text")
+                options = msg.value.get("options", {})
 
                 # Check cache
                 cache_key = f"stream_result:{doc_id}"
@@ -149,29 +150,26 @@ class StreamingPipeline:
                     result = msgpack.unpackb(cached, raw=False)
                 else:
                     # Process document
-                    keywords = await self.engine.extract_async(
-                        text,
-                        **options
-                    )
+                    keywords = await self.engine.extract_async(text, **options)
 
                     result = {
-                        'id': doc_id,
-                        'keywords': [kw.to_dict() for kw in keywords],
-                        'timestamp': asyncio.get_event_loop().time()
+                        "id": doc_id,
+                        "keywords": [kw.to_dict() for kw in keywords],
+                        "timestamp": asyncio.get_event_loop().time(),
                     }
 
                     # Cache result
                     await self.redis.setex(
                         cache_key,
                         300,  # 5 minute TTL
-                        msgpack.packb(result, use_bin_type=True)
+                        msgpack.packb(result, use_bin_type=True),
                     )
 
                 # Send to output topic
                 await self.producer.send(
                     self.config.output_topic,
                     value=result,
-                    key=doc_id.encode() if isinstance(doc_id, str) else doc_id
+                    key=doc_id.encode() if isinstance(doc_id, str) else doc_id,
                 )
 
             except Exception as e:
@@ -184,10 +182,10 @@ class StreamingPipeline:
         await self.producer.send(
             f"{self.config.output_topic}.dlq",
             value={
-                'original': message.value,
-                'error': error,
-                'timestamp': asyncio.get_event_loop().time()
-            }
+                "original": message.value,
+                "error": error,
+                "timestamp": asyncio.get_event_loop().time(),
+            },
         )
 
 
@@ -196,7 +194,7 @@ class WebSocketStreaming:
 
     def __init__(self, engine: SemanticIntelligenceEngine):
         self.engine = engine
-        self.connections: Dict[str, Any] = {}
+        self.connections: dict[str, Any] = {}
 
     async def handle_connection(self, websocket, path):
         """Handle WebSocket connection."""
@@ -207,19 +205,15 @@ class WebSocketStreaming:
             async for message in websocket:
                 data = json.loads(message)
 
-                if data['type'] == 'extract':
+                if data["type"] == "extract":
                     # Start extraction
                     asyncio.create_task(
-                        self._stream_extraction(
-                            conn_id,
-                            data['text'],
-                            data.get('options', {})
-                        )
+                        self._stream_extraction(conn_id, data["text"], data.get("options", {}))
                     )
         finally:
             del self.connections[conn_id]
 
-    async def _stream_extraction(self, conn_id: str, text: str, options: Dict):
+    async def _stream_extraction(self, conn_id: str, text: str, options: dict):
         """Stream extraction results as they're generated."""
         websocket = self.connections.get(conn_id)
         if not websocket:
@@ -230,22 +224,19 @@ class WebSocketStreaming:
 
         for i, chunk in enumerate(chunks):
             # Extract keywords from chunk
-            keywords = await self.engine.extract_async(
-                chunk,
-                top_k=5,
-                **options
-            )
+            keywords = await self.engine.extract_async(chunk, top_k=5, **options)
 
             # Send intermediate result
-            await websocket.send(json.dumps({
-                'type': 'chunk_result',
-                'chunk_index': i,
-                'total_chunks': len(chunks),
-                'keywords': [kw.to_dict() for kw in keywords]
-            }))
+            await websocket.send(
+                json.dumps(
+                    {
+                        "type": "chunk_result",
+                        "chunk_index": i,
+                        "total_chunks": len(chunks),
+                        "keywords": [kw.to_dict() for kw in keywords],
+                    }
+                )
+            )
 
         # Send completion
-        await websocket.send(json.dumps({
-            'type': 'complete',
-            'total_chunks': len(chunks)
-        }))
+        await websocket.send(json.dumps({"type": "complete", "total_chunks": len(chunks)}))

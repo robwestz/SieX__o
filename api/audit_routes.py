@@ -18,15 +18,12 @@ BackgroundTasks and written to the DB by the background worker in AuditManager.
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import os
-import time
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, status
-
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from sie_x.audit.lineage import AuditEventType, get_audit_manager
 
 logger = logging.getLogger(__name__)
@@ -40,6 +37,7 @@ _AUDIT_ENABLED_DEFAULT: bool = os.environ.get("SIEX_AUDIT_ENABLED", "true").lowe
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
 
 def _sha256(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
@@ -64,13 +62,14 @@ async def _ensure_initialized() -> None:
 # Public helper — called from extraction endpoints (fire-and-forget)
 # ---------------------------------------------------------------------------
 
+
 async def log_extraction_audit(
     request: Request,
     input_text: str,
-    keywords: List[Any],
+    keywords: list[Any],
     model_used: str = "simple_semantic_engine",
     duration_ms: float = 0.0,
-    background_tasks: Optional[BackgroundTasks] = None,
+    background_tasks: BackgroundTasks | None = None,
 ) -> None:
     """
     Record a single extraction decision to the audit trail.
@@ -167,6 +166,7 @@ async def log_extraction_audit(
         background_tasks.add_task(_write)
     else:
         import asyncio
+
         asyncio.create_task(_write())
 
 
@@ -174,11 +174,12 @@ async def log_extraction_audit(
 # Endpoint: search by hash
 # ---------------------------------------------------------------------------
 
+
 @router.get("/search", summary="Look up extraction by SHA-256 request hash")
 async def audit_search(
     hash: str = Query(..., description="SHA-256 hash of the input text"),
     limit: int = Query(10, ge=1, le=100),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Return all audit log entries whose resource_id matches the given SHA-256 hash.
 
@@ -206,6 +207,7 @@ async def audit_search(
 # Endpoint: lineage trace
 # ---------------------------------------------------------------------------
 
+
 @router.get(
     "/lineage/{extraction_id}",
     summary="Trace full lineage of an extraction node",
@@ -214,7 +216,7 @@ async def audit_lineage(
     extraction_id: str,
     direction: str = Query("both", regex="^(upstream|downstream|both)$"),
     max_depth: int = Query(10, ge=1, le=50),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Trace upstream and/or downstream lineage for a lineage node ID.
 
@@ -238,6 +240,7 @@ async def audit_lineage(
 # Endpoint: compliance report
 # ---------------------------------------------------------------------------
 
+
 @router.get(
     "/compliance/report",
     summary="Generate GDPR / CCPA / HIPAA compliance summary",
@@ -249,7 +252,7 @@ async def audit_compliance_report(
         description="Compliance standard: gdpr, ccpa, or hipaa",
     ),
     days: int = Query(30, ge=1, le=365, description="Report window in days"),
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Generate a compliance summary report for the given regulatory standard.
 
@@ -278,8 +281,9 @@ async def audit_compliance_report(
 # Endpoint: audit health / status
 # ---------------------------------------------------------------------------
 
+
 @router.get("/status", summary="Audit subsystem health check")
-async def audit_status() -> Dict[str, Any]:
+async def audit_status() -> dict[str, Any]:
     """Return the current state of the audit manager (queue depth, running state)."""
     try:
         await _ensure_initialized()

@@ -1,4 +1,5 @@
 """FastAPI router — all /api endpoints for the SiE_Xo knowledge-graph service."""
+
 from __future__ import annotations
 
 import logging

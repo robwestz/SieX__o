@@ -12,12 +12,14 @@ from .client import SIEXClient
 # Enterprise SDK classes
 from .sie_x_sdk import (
     ExtractionMode,
-    OutputFormat,
-    Keyword,
     ExtractionOptions,
+    Keyword,
+    OutputFormat,
     SIEXAuth,
-    SIEXClient as SIEXEnterpriseClient,  # Renamed to avoid conflict
     SIEXBatchProcessor,
+)
+from .sie_x_sdk import (
+    SIEXClient as SIEXEnterpriseClient,  # Renamed to avoid conflict
 )
 
 __all__ = [

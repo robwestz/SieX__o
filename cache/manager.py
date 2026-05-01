@@ -3,7 +3,7 @@ In-memory cache for lightweight usage and tests.
 """
 
 from collections import OrderedDict
-from typing import Any, Optional
+from typing import Any
 
 
 class CacheManager:
@@ -13,7 +13,7 @@ class CacheManager:
         self.max_size = max_size
         self._store: OrderedDict[str, Any] = OrderedDict()
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: str) -> Any | None:
         if key not in self._store:
             return None
         self._store.move_to_end(key)

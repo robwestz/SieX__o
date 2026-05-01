@@ -26,14 +26,15 @@ import argparse
 import asyncio
 import json
 import re
-import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 try:
     import yaml
+
     YAML_AVAILABLE = True
 except ImportError:
     YAML_AVAILABLE = False
@@ -42,6 +43,7 @@ except ImportError:
 # ============================================================
 # SYSTEM DEFINITION — parsed from SYSTEM.md
 # ============================================================
+
 
 @dataclass
 class SystemDefinition:
@@ -59,22 +61,22 @@ class SystemDefinition:
     top_k: int = 20
 
     # Which transformers to load
-    transformers: List[str] = field(default_factory=list)
+    transformers: list[str] = field(default_factory=list)
 
     # Pipeline stages (ordered)
-    stages: List[str] = field(default_factory=list)
+    stages: list[str] = field(default_factory=list)
 
     # Input/output spec
-    input_format: str = "text"          # text, csv, json, url
-    input_schema: Dict[str, Any] = field(default_factory=dict)
-    output_format: str = "json"         # json, markdown, html
+    input_format: str = "text"  # text, csv, json, url
+    input_schema: dict[str, Any] = field(default_factory=dict)
+    output_format: str = "json"  # json, markdown, html
     output_directory: str = "output/"
 
     # Domain rules (markdown body — for LLM agents)
     rules_markdown: str = ""
 
     # Raw frontmatter for stage-specific config
-    raw_config: Dict[str, Any] = field(default_factory=dict)
+    raw_config: dict[str, Any] = field(default_factory=dict)
 
 
 def parse_system_file(path: str) -> SystemDefinition:
@@ -100,7 +102,7 @@ def parse_system_file(path: str) -> SystemDefinition:
     frontmatter = {}
     body = text
 
-    fm_match = re.match(r'^---\s*\n(.*?)\n---\s*\n(.*)', text, re.DOTALL)
+    fm_match = re.match(r"^---\s*\n(.*?)\n---\s*\n(.*)", text, re.DOTALL)
     if fm_match and YAML_AVAILABLE:
         frontmatter = yaml.safe_load(fm_match.group(1)) or {}
         body = fm_match.group(2)
@@ -120,16 +122,24 @@ def parse_system_file(path: str) -> SystemDefinition:
         name=frontmatter.get("name", Path(path).stem),
         version=str(frontmatter.get("version", "1.0")),
         description=frontmatter.get("description", ""),
-        engine_mode=engine_cfg.get("mode", "balanced") if isinstance(engine_cfg, dict) else "balanced",
-        embedding_model=engine_cfg.get("embedding_model", "all-MiniLM-L6-v2") if isinstance(engine_cfg, dict) else "all-MiniLM-L6-v2",
-        min_confidence=float(engine_cfg.get("min_confidence", 0.3)) if isinstance(engine_cfg, dict) else 0.3,
+        engine_mode=engine_cfg.get("mode", "balanced")
+        if isinstance(engine_cfg, dict)
+        else "balanced",
+        embedding_model=engine_cfg.get("embedding_model", "all-MiniLM-L6-v2")
+        if isinstance(engine_cfg, dict)
+        else "all-MiniLM-L6-v2",
+        min_confidence=float(engine_cfg.get("min_confidence", 0.3))
+        if isinstance(engine_cfg, dict)
+        else 0.3,
         top_k=int(engine_cfg.get("top_k", 20)) if isinstance(engine_cfg, dict) else 20,
         transformers=frontmatter.get("transformers", []),
         stages=frontmatter.get("stages", []),
         input_format=input_cfg.get("format", "text") if isinstance(input_cfg, dict) else "text",
         input_schema=input_cfg.get("schema", {}) if isinstance(input_cfg, dict) else {},
         output_format=output_cfg.get("format", "json") if isinstance(output_cfg, dict) else "json",
-        output_directory=output_cfg.get("directory", "output/") if isinstance(output_cfg, dict) else "output/",
+        output_directory=output_cfg.get("directory", "output/")
+        if isinstance(output_cfg, dict)
+        else "output/",
         rules_markdown=body.strip(),
         raw_config=frontmatter,
     )
@@ -139,6 +149,7 @@ def parse_system_file(path: str) -> SystemDefinition:
 # PIPELINE CONTEXT — accumulates results as it flows through stages
 # ============================================================
 
+
 @dataclass
 class PipelineContext:
     """Mutable context passed through all pipeline stages.
@@ -146,24 +157,25 @@ class PipelineContext:
     Each stage reads what it needs, writes its results.
     The context IS the pipeline's state.
     """
+
     # Input
     input_data: Any = None
     input_text: str = ""
 
     # System reference
-    system: Optional[SystemDefinition] = None
+    system: SystemDefinition | None = None
 
     # Engine reference (set by runner)
     engine: Any = None
 
     # Stage results (each stage adds its key)
-    results: Dict[str, Any] = field(default_factory=dict)
+    results: dict[str, Any] = field(default_factory=dict)
 
     # Metadata
-    started_at: Optional[datetime] = None
-    stage_timings: Dict[str, float] = field(default_factory=dict)
-    warnings: List[str] = field(default_factory=list)
-    errors: List[str] = field(default_factory=list)
+    started_at: datetime | None = None
+    stage_timings: dict[str, float] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
     def get(self, key: str, default=None):
         """Get a result from a previous stage."""
@@ -180,23 +192,26 @@ class PipelineContext:
 
 # Type signature: async (context, config) -> None
 # Stages mutate context.results in-place.
-StageFunc = Callable[[PipelineContext, Dict[str, Any]], Any]
+StageFunc = Callable[[PipelineContext, dict[str, Any]], Any]
 
-_STAGE_REGISTRY: Dict[str, StageFunc] = {}
+_STAGE_REGISTRY: dict[str, StageFunc] = {}
 
 
 def stage(name: str):
     """Decorator to register a pipeline stage."""
+
     def decorator(func: StageFunc):
         _STAGE_REGISTRY[name] = func
         return func
+
     return decorator
 
 
 # --- Core stages ---
 
+
 @stage("extract_keywords")
-async def extract_keywords(ctx: PipelineContext, config: Dict):
+async def extract_keywords(ctx: PipelineContext, config: dict):
     """Extract keywords from input text using the configured engine."""
     text = ctx.input_text
     if not text:
@@ -208,9 +223,7 @@ async def extract_keywords(ctx: PipelineContext, config: Dict):
 
     # Use engine (SimpleSemanticEngine or SemanticIntelligenceEngine)
     if hasattr(ctx.engine, "extract_async"):
-        keywords = await ctx.engine.extract_async(
-            text, top_k=top_k, min_confidence=min_conf
-        )
+        keywords = await ctx.engine.extract_async(text, top_k=top_k, min_confidence=min_conf)
     else:
         keywords = ctx.engine.extract(text, top_k=top_k, min_confidence=min_conf)
 
@@ -218,7 +231,7 @@ async def extract_keywords(ctx: PipelineContext, config: Dict):
 
 
 @stage("cluster_keywords")
-async def cluster_keywords(ctx: PipelineContext, config: Dict):
+async def cluster_keywords(ctx: PipelineContext, config: dict):
     """Cluster extracted keywords by semantic similarity."""
     keywords = ctx.get("keywords")
     if not keywords:
@@ -227,9 +240,7 @@ async def cluster_keywords(ctx: PipelineContext, config: Dict):
     if hasattr(ctx.engine, "extract_async"):
         # Production engine has clustering built in
         result = await ctx.engine.extract_async(
-            ctx.input_text,
-            top_k=ctx.system.top_k,
-            enable_clustering=True
+            ctx.input_text, top_k=ctx.system.top_k, enable_clustering=True
         )
         ctx.set("clusters", result)
     else:
@@ -237,7 +248,7 @@ async def cluster_keywords(ctx: PipelineContext, config: Dict):
 
 
 @stage("cross_document_analysis")
-async def cross_document_analysis(ctx: PipelineContext, config: Dict):
+async def cross_document_analysis(ctx: PipelineContext, config: dict):
     """Analyze multiple documents for common/distinctive keywords."""
     texts = ctx.input_data
     if not isinstance(texts, list) or len(texts) < 2:
@@ -251,8 +262,9 @@ async def cross_document_analysis(ctx: PipelineContext, config: Dict):
 
 # --- SEO stages ---
 
+
 @stage("find_bridges")
-async def find_bridges(ctx: PipelineContext, config: Dict):
+async def find_bridges(ctx: PipelineContext, config: dict):
     """Find semantic bridge topics between publisher and target."""
     publisher_data = ctx.get("publisher_profile")
     target_data = ctx.get("target_fingerprint")
@@ -267,7 +279,7 @@ async def find_bridges(ctx: PipelineContext, config: Dict):
 
 
 @stage("assess_risk")
-async def assess_risk(ctx: PipelineContext, config: Dict):
+async def assess_risk(ctx: PipelineContext, config: dict):
     """Assess risk level based on semantic distance and target type."""
     bridges = ctx.get("bridges")
     if not bridges:
@@ -288,7 +300,7 @@ async def assess_risk(ctx: PipelineContext, config: Dict):
 
 
 @stage("generate_constraints")
-async def generate_constraints(ctx: PipelineContext, config: Dict):
+async def generate_constraints(ctx: PipelineContext, config: dict):
     """Generate writer constraints from bridge analysis (BACOWR-style)."""
     bridges = ctx.get("bridges")
     keywords = ctx.get("keywords")
@@ -311,8 +323,9 @@ async def generate_constraints(ctx: PipelineContext, config: Dict):
 
 # --- Medical stages ---
 
+
 @stage("extract_medical_entities")
-async def extract_medical_entities(ctx: PipelineContext, config: Dict):
+async def extract_medical_entities(ctx: PipelineContext, config: dict):
     """Extract medical entities (symptoms, conditions, medications)."""
     keywords = ctx.get("keywords", [])
 
@@ -324,7 +337,7 @@ async def extract_medical_entities(ctx: PipelineContext, config: Dict):
 
 
 @stage("differential_diagnosis")
-async def differential_diagnosis(ctx: PipelineContext, config: Dict):
+async def differential_diagnosis(ctx: PipelineContext, config: dict):
     """Run Bayesian differential diagnosis."""
     if not hasattr(ctx.engine, "diagnose"):
         ctx.warnings.append("differential_diagnosis: engine.diagnose() not available")
@@ -337,7 +350,7 @@ async def differential_diagnosis(ctx: PipelineContext, config: Dict):
 
 
 @stage("drug_interactions")
-async def drug_interactions(ctx: PipelineContext, config: Dict):
+async def drug_interactions(ctx: PipelineContext, config: dict):
     """Check drug-drug interactions."""
     if not hasattr(ctx.engine, "check_drug_safety"):
         ctx.warnings.append("drug_interactions: engine.check_drug_safety() not available")
@@ -349,7 +362,7 @@ async def drug_interactions(ctx: PipelineContext, config: Dict):
 
 
 @stage("generate_soap_note")
-async def generate_soap_note(ctx: PipelineContext, config: Dict):
+async def generate_soap_note(ctx: PipelineContext, config: dict):
     """Generate SOAP clinical note."""
     if not hasattr(ctx.engine, "generate_soap_note"):
         return
@@ -362,8 +375,9 @@ async def generate_soap_note(ctx: PipelineContext, config: Dict):
 
 # --- Legal stages ---
 
+
 @stage("extract_legal_entities")
-async def extract_legal_entities(ctx: PipelineContext, config: Dict):
+async def extract_legal_entities(ctx: PipelineContext, config: dict):
     """Extract legal references (SFS, EU, case law)."""
     if not hasattr(ctx.engine, "find_applicable_law"):
         ctx.warnings.append("extract_legal_entities: legal transformer not loaded")
@@ -373,7 +387,7 @@ async def extract_legal_entities(ctx: PipelineContext, config: Dict):
 
 
 @stage("legal_compliance_check")
-async def legal_compliance_check(ctx: PipelineContext, config: Dict):
+async def legal_compliance_check(ctx: PipelineContext, config: dict):
     """Check legal compliance against jurisdiction hierarchy."""
     if not hasattr(ctx.engine, "check_legal_compliance"):
         return
@@ -383,8 +397,9 @@ async def legal_compliance_check(ctx: PipelineContext, config: Dict):
 
 # --- Output stages ---
 
+
 @stage("format_output")
-async def format_output(ctx: PipelineContext, config: Dict):
+async def format_output(ctx: PipelineContext, config: dict):
     """Format results based on system output spec."""
     fmt = ctx.system.output_format
 
@@ -402,7 +417,7 @@ async def format_output(ctx: PipelineContext, config: Dict):
 
 
 @stage("save_output")
-async def save_output(ctx: PipelineContext, config: Dict):
+async def save_output(ctx: PipelineContext, config: dict):
     """Save formatted output to disk."""
     output = ctx.get("output")
     if not output:
@@ -415,8 +430,9 @@ async def save_output(ctx: PipelineContext, config: Dict):
     ext = "json" if ctx.system.output_format == "json" else "md"
     path = out_dir / f"{ctx.system.name.lower().replace(' ', '-')}_{timestamp}.{ext}"
 
-    path.write_text(output if isinstance(output, str) else json.dumps(output, default=str),
-                    encoding="utf-8")
+    path.write_text(
+        output if isinstance(output, str) else json.dumps(output, default=str), encoding="utf-8"
+    )
     ctx.set("output_path", str(path))
     print(f"  Saved: {path}")
 
@@ -424,6 +440,7 @@ async def save_output(ctx: PipelineContext, config: Dict):
 # ============================================================
 # SYSTEM RUNNER — the agnostic orchestrator
 # ============================================================
+
 
 class SystemRunner:
     """Agnostic pipeline runner driven by SYSTEM.md files.
@@ -439,7 +456,7 @@ class SystemRunner:
     """
 
     def __init__(self, system_path: str):
-        self.system: Optional[SystemDefinition] = None
+        self.system: SystemDefinition | None = None
         self.engine = None
         self._systems_dir = Path(__file__).parent / "systems"
         self.load_system(system_path)
@@ -473,7 +490,8 @@ class SystemRunner:
         # Try production engine first, fall back to simple
         if mode in ("advanced", "ultra"):
             try:
-                from sie_x.core.engine import SemanticIntelligenceEngine, ModelMode
+                from sie_x.core.engine import ModelMode, SemanticIntelligenceEngine
+
                 mode_map = {
                     "fast": ModelMode.FAST,
                     "balanced": ModelMode.BALANCED,
@@ -486,10 +504,12 @@ class SystemRunner:
                 )
             except ImportError:
                 from sie_x.core.simple_engine import SimpleSemanticEngine
+
                 engine = SimpleSemanticEngine()
         else:
             try:
                 from sie_x.core.simple_engine import SimpleSemanticEngine
+
                 engine = SimpleSemanticEngine()
             except ImportError:
                 engine = None
@@ -498,6 +518,7 @@ class SystemRunner:
         if self.system.transformers and engine:
             try:
                 from sie_x.transformers.loader import TransformerLoader
+
                 loader = TransformerLoader(engine)
                 if len(self.system.transformers) == 1:
                     loader.load_transformer(self.system.transformers[0])
@@ -509,10 +530,7 @@ class SystemRunner:
         return engine
 
     async def run(
-        self,
-        input_data: Any = None,
-        input_text: str = "",
-        **overrides
+        self, input_data: Any = None, input_text: str = "", **overrides
     ) -> PipelineContext:
         """Run the full pipeline defined by the loaded system.
 
@@ -562,7 +580,9 @@ class SystemRunner:
                 print(f"ERROR: {e}")
 
         print(f"\n{'=' * 60}")
-        print(f"Done: {len(ctx.results)} results, {len(ctx.warnings)} warnings, {len(ctx.errors)} errors")
+        print(
+            f"Done: {len(ctx.results)} results, {len(ctx.warnings)} warnings, {len(ctx.errors)} errors"
+        )
         print(f"{'=' * 60}")
 
         return ctx
@@ -571,7 +591,7 @@ class SystemRunner:
         """Return the markdown body (domain rules) for LLM agents."""
         return self.system.rules_markdown
 
-    def list_stages(self) -> List[str]:
+    def list_stages(self) -> list[str]:
         """List all available stages."""
         return list(_STAGE_REGISTRY.keys())
 
@@ -579,6 +599,7 @@ class SystemRunner:
 # ============================================================
 # STANDALONE TOOLS — individually callable (same pattern as BACOWR)
 # ============================================================
+
 
 async def tool_extract(text: str, system: str) -> str:
     """Extract keywords using a specific system. Returns JSON."""
@@ -597,14 +618,16 @@ async def tool_list_systems() -> str:
     for f in sorted(systems_dir.glob("*.md")):
         try:
             sysdef = parse_system_file(str(f))
-            systems.append({
-                "file": f.name,
-                "name": sysdef.name,
-                "version": sysdef.version,
-                "description": sysdef.description,
-                "transformers": sysdef.transformers,
-                "stages": sysdef.stages,
-            })
+            systems.append(
+                {
+                    "file": f.name,
+                    "name": sysdef.name,
+                    "version": sysdef.version,
+                    "description": sysdef.description,
+                    "transformers": sysdef.transformers,
+                    "stages": sysdef.stages,
+                }
+            )
         except Exception:
             systems.append({"file": f.name, "error": "parse failed"})
 
@@ -615,10 +638,9 @@ async def tool_list_systems() -> str:
 # CLI
 # ============================================================
 
+
 def main():
-    parser = argparse.ArgumentParser(
-        description="SIE-X SystemRunner — run any system definition"
-    )
+    parser = argparse.ArgumentParser(description="SIE-X SystemRunner — run any system definition")
     sub = parser.add_subparsers(dest="command")
 
     # Run a system

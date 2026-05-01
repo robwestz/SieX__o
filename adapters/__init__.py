@@ -46,7 +46,7 @@ Public surface
     from sie_x.adapters.content_writer import ContentWriterAdapter
 """
 
-from sie_x.adapters.base import BaseAdapter, AdapterOutput, AdapterRegistry
+from sie_x.adapters.base import AdapterOutput, AdapterRegistry, BaseAdapter
 from sie_x.adapters.content_writer import ContentWriterAdapter
 from sie_x.adapters.writer import WriterAdapter
 

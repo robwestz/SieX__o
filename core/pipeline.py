@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 # PipelineContext — data bus shared between steps
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class PipelineContext:
     """
@@ -77,6 +78,7 @@ class PipelineContext:
 # ---------------------------------------------------------------------------
 # PipelineStep — abstract base
 # ---------------------------------------------------------------------------
+
 
 class PipelineStep(ABC):
     """
@@ -119,6 +121,7 @@ class PipelineStep(ABC):
 # ---------------------------------------------------------------------------
 # PipelineResult — final output
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class PipelineResult:
@@ -171,6 +174,7 @@ class PipelineResult:
 # Pipeline — orchestrator
 # ---------------------------------------------------------------------------
 
+
 class Pipeline:
     """
     Composable extraction pipeline.
@@ -198,7 +202,7 @@ class Pipeline:
     # Step management
     # ------------------------------------------------------------------
 
-    def add_step(self, step: PipelineStep) -> "Pipeline":
+    def add_step(self, step: PipelineStep) -> Pipeline:
         """
         Append a step to the end of the pipeline.
 
@@ -207,7 +211,7 @@ class Pipeline:
         self._steps.append(step)
         return self
 
-    def remove_step(self, name: str) -> "Pipeline":
+    def remove_step(self, name: str) -> Pipeline:
         """
         Remove the first step whose ``name`` matches *name*.
 
@@ -278,9 +282,7 @@ class Pipeline:
         for step in self._steps:
             # Skip steps that are not valid (optional deps missing, etc.)
             if not step.validate():
-                context.errors.append(
-                    f"{step.name} skipped: validate() returned False"
-                )
+                context.errors.append(f"{step.name} skipped: validate() returned False")
                 logger.debug("Skipping step %r (validate=False)", step.name)
                 continue
 
@@ -336,6 +338,7 @@ class Pipeline:
 # Built-in step: ExtractStep
 # ---------------------------------------------------------------------------
 
+
 class ExtractStep(PipelineStep):
     """
     Runs keyword extraction via ``SemanticIntelligenceEngine`` or
@@ -381,9 +384,7 @@ class ExtractStep(PipelineStep):
 
             # Filter by confidence where the attribute exists
             if keywords and hasattr(keywords[0], "confidence"):
-                keywords = [
-                    kw for kw in keywords if kw.confidence >= self._min_confidence
-                ]
+                keywords = [kw for kw in keywords if kw.confidence >= self._min_confidence]
 
             context.keywords = list(keywords)
             context.metadata["extraction"] = {
@@ -402,6 +403,7 @@ class ExtractStep(PipelineStep):
 # Built-in step: TransformStep
 # ---------------------------------------------------------------------------
 
+
 class TransformStep(PipelineStep):
     """
     Applies a ``BaseTransformer`` subclass to the keyword list in-context.
@@ -416,9 +418,8 @@ class TransformStep(PipelineStep):
         self._transformer = transformer
 
     def validate(self) -> bool:
-        return (
-            self._transformer is not None
-            and callable(getattr(self._transformer, "transform_extraction", None))
+        return self._transformer is not None and callable(
+            getattr(self._transformer, "transform_extraction", None)
         )
 
     async def execute(self, context: PipelineContext) -> PipelineContext:
@@ -439,6 +440,7 @@ class TransformStep(PipelineStep):
 # ---------------------------------------------------------------------------
 # Built-in step: ExplainStep
 # ---------------------------------------------------------------------------
+
 
 class ExplainStep(PipelineStep):
     """
@@ -471,8 +473,9 @@ class ExplainStep(PipelineStep):
             return False
         if self._available is None:
             try:
+                import lime  # noqa: F401
                 import shap  # noqa: F401
-                import lime   # noqa: F401
+
                 self._available = True
             except ImportError:
                 self._available = False
@@ -487,9 +490,7 @@ class ExplainStep(PipelineStep):
         results: dict[str, Any] = {}
         for kw in context.keywords[: self._top_n]:
             try:
-                explanation = await self._explainer.explain_extraction(
-                    context.text, kw.text
-                )
+                explanation = await self._explainer.explain_extraction(context.text, kw.text)
                 # Store a serialisable summary
                 results[kw.text] = {
                     "score": kw.score,
@@ -507,6 +508,7 @@ class ExplainStep(PipelineStep):
 # ---------------------------------------------------------------------------
 # Built-in step: AuditStep
 # ---------------------------------------------------------------------------
+
 
 class AuditStep(PipelineStep):
     """
@@ -532,6 +534,7 @@ class AuditStep(PipelineStep):
             return False
         try:
             import sqlalchemy  # noqa: F401
+
             return True
         except ImportError:
             return False
@@ -568,6 +571,7 @@ class AuditStep(PipelineStep):
 # Built-in step: TelemetryStep
 # ---------------------------------------------------------------------------
 
+
 class TelemetryStep(PipelineStep):
     """
     Records pipeline execution metrics via Prometheus counters / histograms.
@@ -587,6 +591,7 @@ class TelemetryStep(PipelineStep):
         if self._prometheus_available is None:
             try:
                 import prometheus_client  # noqa: F401
+
                 self._prometheus_available = True
             except ImportError:
                 self._prometheus_available = False
@@ -599,6 +604,7 @@ class TelemetryStep(PipelineStep):
                 EXTRACTION_TOTAL,
                 KEYWORDS_EXTRACTED,
             )
+
             total_duration = sum(context.timings.values())
             mode = context.metadata.get("engine_mode", "pipeline")
             EXTRACTION_TOTAL.labels(mode=mode, status="success").inc()
@@ -616,6 +622,7 @@ class TelemetryStep(PipelineStep):
 # ---------------------------------------------------------------------------
 # Built-in step: ExportStep
 # ---------------------------------------------------------------------------
+
 
 class ExportStep(PipelineStep):
     """

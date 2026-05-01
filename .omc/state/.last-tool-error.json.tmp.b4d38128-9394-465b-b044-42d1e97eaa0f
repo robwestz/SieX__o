@@ -1,0 +1,7 @@
+{
+  "tool_name": "Bash",
+  "tool_input_preview": "{\"command\":\"cd \\\"C:\\\\Virtuell hd\\\\SiE_Xo\\\" && python -m pytest tests/test_contrib_docs.py -q --basetemp=.pytest_tmp 2>&1 | Select-Object -Last 8\",\"description\":\"Run contrib docs test suite\"}",
+  "error": "Exit code 127\n/usr/bin/bash: line 1: Select-Object: command not found",
+  "timestamp": "2026-05-01T14:41:05.998Z",
+  "retry_count": 1
+}

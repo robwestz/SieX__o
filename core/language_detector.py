@@ -28,12 +28,11 @@ Example:
     >>> print(keywords[0].text)  # "mundo"
 """
 
-from typing import List, Dict, Optional, Any, Tuple
 import logging
-from functools import lru_cache
 import os
+from typing import Any
 
-from sie_x.core.models import Keyword, ExtractionOptions
+from sie_x.core.models import Keyword
 from sie_x.core.simple_engine import SimpleExtractionEngine
 
 logger = logging.getLogger(__name__)
@@ -41,6 +40,7 @@ logger = logging.getLogger(__name__)
 # Required fasttext import for production-grade language detection (>95% accuracy)
 try:
     import fasttext
+
     FASTTEXT_AVAILABLE = True
 except ImportError:
     FASTTEXT_AVAILABLE = False
@@ -52,21 +52,21 @@ except ImportError:
 
 # Language code to spaCy model mapping
 SPACY_MODELS = {
-    'en': 'en_core_web_sm',
-    'sv': 'sv_core_news_sm',  # Swedish
-    'es': 'es_core_news_sm',
-    'fr': 'fr_core_news_sm',
-    'de': 'de_core_news_sm',
-    'it': 'it_core_news_sm',
-    'pt': 'pt_core_news_sm',
-    'nl': 'nl_core_news_sm',
-    'el': 'el_core_news_sm',
-    'nb': 'nb_core_news_sm',  # Norwegian Bokmål
-    'lt': 'lt_core_news_sm'
+    "en": "en_core_web_sm",
+    "sv": "sv_core_news_sm",  # Swedish
+    "es": "es_core_news_sm",
+    "fr": "fr_core_news_sm",
+    "de": "de_core_news_sm",
+    "it": "it_core_news_sm",
+    "pt": "pt_core_news_sm",
+    "nl": "nl_core_news_sm",
+    "el": "el_core_news_sm",
+    "nb": "nb_core_news_sm",  # Norwegian Bokmål
+    "lt": "lt_core_news_sm",
 }
 
 # Default fallback language
-DEFAULT_LANGUAGE = 'en'
+DEFAULT_LANGUAGE = "en"
 
 
 class LanguageDetector:
@@ -85,20 +85,20 @@ class LanguageDetector:
 
     # Fasttext language code mapping to our supported languages
     FASTTEXT_MAPPING = {
-        '__label__en': 'en',
-        '__label__sv': 'sv',
-        '__label__es': 'es',
-        '__label__fr': 'fr',
-        '__label__de': 'de',
-        '__label__it': 'it',
-        '__label__pt': 'pt',
-        '__label__nl': 'nl',
-        '__label__el': 'el',
-        '__label__no': 'nb',  # Norwegian Bokmål
-        '__label__lt': 'lt'
+        "__label__en": "en",
+        "__label__sv": "sv",
+        "__label__es": "es",
+        "__label__fr": "fr",
+        "__label__de": "de",
+        "__label__it": "it",
+        "__label__pt": "pt",
+        "__label__nl": "nl",
+        "__label__el": "el",
+        "__label__no": "nb",  # Norwegian Bokmål
+        "__label__lt": "lt",
     }
 
-    def __init__(self, fasttext_model_path: Optional[str] = None):
+    def __init__(self, fasttext_model_path: str | None = None):
         """
         Initialize language detector.
 
@@ -116,23 +116,40 @@ class LanguageDetector:
 
         # Common words for pattern-based fallback
         self.language_patterns = {
-            'en': ['the', 'is', 'and', 'to', 'of', 'in', 'that', 'it', 'with'],
-            'sv': ['och', 'i', 'att', 'det', 'som', 'är', 'en', 'på', 'för', 'med', 'av', 'till', 'den', 'har', 'om', 'var'],
-            'es': ['el', 'la', 'de', 'que', 'y', 'en', 'un', 'es', 'por', 'los'],
-            'fr': ['le', 'de', 'un', 'et', 'être', 'à', 'il', 'avoir', 'ne', 'je'],
-            'de': ['der', 'die', 'und', 'in', 'den', 'von', 'zu', 'das', 'mit', 'sich'],
-            'it': ['il', 'di', 'e', 'la', 'che', 'è', 'un', 'per', 'in', 'non'],
-            'pt': ['o', 'de', 'e', 'a', 'que', 'do', 'em', 'um', 'os', 'no'],
-            'nl': ['de', 'het', 'een', 'en', 'van', 'in', 'op', 'te', 'dat', 'is'],
-            'el': ['το', 'και', 'τη', 'της', 'ο', 'στο', 'που', 'με', 'για', 'από'],
-            'nb': ['og', 'i', 'det', 'er', 'til', 'som', 'på', 'en', 'av', 'med'],
-            'lt': ['ir', 'yra', 'kad', 'būti', 'su', 'į', 'iš', 'nei', 'ar', 'tai']
+            "en": ["the", "is", "and", "to", "of", "in", "that", "it", "with"],
+            "sv": [
+                "och",
+                "i",
+                "att",
+                "det",
+                "som",
+                "är",
+                "en",
+                "på",
+                "för",
+                "med",
+                "av",
+                "till",
+                "den",
+                "har",
+                "om",
+                "var",
+            ],
+            "es": ["el", "la", "de", "que", "y", "en", "un", "es", "por", "los"],
+            "fr": ["le", "de", "un", "et", "être", "à", "il", "avoir", "ne", "je"],
+            "de": ["der", "die", "und", "in", "den", "von", "zu", "das", "mit", "sich"],
+            "it": ["il", "di", "e", "la", "che", "è", "un", "per", "in", "non"],
+            "pt": ["o", "de", "e", "a", "que", "do", "em", "um", "os", "no"],
+            "nl": ["de", "het", "een", "en", "van", "in", "op", "te", "dat", "is"],
+            "el": ["το", "και", "τη", "της", "ο", "στο", "που", "με", "για", "από"],
+            "nb": ["og", "i", "det", "er", "til", "som", "på", "en", "av", "med"],
+            "lt": ["ir", "yra", "kad", "būti", "su", "į", "iš", "nei", "ar", "tai"],
         }
 
         mode = "hybrid (fasttext + pattern)" if self.fasttext_enabled else "pattern-based only"
         logger.info(f"LanguageDetector initialized: {mode}")
 
-    def _load_fasttext_model(self, model_path: Optional[str] = None) -> Optional[Any]:
+    def _load_fasttext_model(self, model_path: str | None = None) -> Any | None:
         """
         Load fasttext language identification model.
 
@@ -149,10 +166,10 @@ class LanguageDetector:
         # Common model locations
         search_paths = [
             model_path,
-            'lid.176.bin',
-            os.path.expanduser('~/.fasttext/lid.176.bin'),
-            '/usr/share/fasttext/lid.176.bin',
-            os.path.join(os.path.dirname(__file__), '../../models/lid.176.bin')
+            "lid.176.bin",
+            os.path.expanduser("~/.fasttext/lid.176.bin"),
+            "/usr/share/fasttext/lid.176.bin",
+            os.path.join(os.path.dirname(__file__), "../../models/lid.176.bin"),
         ]
 
         for path in search_paths:
@@ -172,7 +189,7 @@ class LanguageDetector:
         )
         return None
 
-    def _detect_fasttext(self, text: str, top_n: int = 3) -> List[Dict[str, Any]]:
+    def _detect_fasttext(self, text: str, top_n: int = 3) -> list[dict[str, Any]]:
         """
         Detect language using fasttext model.
 
@@ -187,23 +204,25 @@ class LanguageDetector:
             return []
 
         # Clean text (fasttext works on single line)
-        clean_text = text.replace('\n', ' ').strip()
+        clean_text = text.replace("\n", " ").strip()
 
         try:
             # Predict top N languages
             labels, confidences = self.fasttext_model.predict(clean_text, k=top_n)
 
             results = []
-            for label, confidence in zip(labels, confidences):
+            for label, confidence in zip(labels, confidences, strict=False):
                 # Map fasttext label to our language code
                 lang_code = self.FASTTEXT_MAPPING.get(label)
 
                 if lang_code and lang_code in SPACY_MODELS:
-                    results.append({
-                        'language': lang_code,
-                        'confidence': float(confidence),
-                        'method': 'fasttext'
-                    })
+                    results.append(
+                        {
+                            "language": lang_code,
+                            "confidence": float(confidence),
+                            "method": "fasttext",
+                        }
+                    )
 
             logger.debug(f"Fasttext detected: {results}")
             return results
@@ -212,7 +231,7 @@ class LanguageDetector:
             logger.warning(f"Fasttext detection failed: {e}")
             return []
 
-    def _detect_pattern(self, text: str, top_n: int = 3) -> List[Dict[str, Any]]:
+    def _detect_pattern(self, text: str, top_n: int = 3) -> list[dict[str, Any]]:
         """
         Detect language using pattern matching (fallback method).
 
@@ -243,16 +262,20 @@ class LanguageDetector:
         results = []
         for lang, score in sorted_langs[:top_n]:
             if score > 0:
-                results.append({
-                    'language': lang,
-                    'confidence': min(score * 10, 1.0),  # Scale to 0-1
-                    'method': 'pattern'
-                })
+                results.append(
+                    {
+                        "language": lang,
+                        "confidence": min(score * 10, 1.0),  # Scale to 0-1
+                        "method": "pattern",
+                    }
+                )
 
         logger.debug(f"Pattern detected: {results}")
         return results
 
-    def detect(self, text: str, top_n: int = 3, fasttext_threshold: float = 0.7) -> List[Dict[str, Any]]:
+    def detect(
+        self, text: str, top_n: int = 3, fasttext_threshold: float = 0.7
+    ) -> list[dict[str, Any]]:
         """
         Detect language using hybrid approach (fasttext + pattern fallback).
 
@@ -271,7 +294,7 @@ class LanguageDetector:
         """
         if not text or len(text.strip()) < 10:
             # Too short to detect reliably
-            return [{'language': DEFAULT_LANGUAGE, 'confidence': 0.5, 'method': 'default'}]
+            return [{"language": DEFAULT_LANGUAGE, "confidence": 0.5, "method": "default"}]
 
         results = []
 
@@ -280,7 +303,7 @@ class LanguageDetector:
             fasttext_results = self._detect_fasttext(text, top_n=top_n)
 
             if fasttext_results:
-                top_confidence = fasttext_results[0]['confidence']
+                top_confidence = fasttext_results[0]["confidence"]
 
                 if top_confidence >= fasttext_threshold:
                     # High confidence - trust fasttext
@@ -300,16 +323,16 @@ class LanguageDetector:
             # Group by language, keep highest confidence
             lang_map = {}
             for r in results:
-                lang = r['language']
-                if lang not in lang_map or r['confidence'] > lang_map[lang]['confidence']:
+                lang = r["language"]
+                if lang not in lang_map or r["confidence"] > lang_map[lang]["confidence"]:
                     lang_map[lang] = r
 
             # Sort by confidence
-            sorted_results = sorted(lang_map.values(), key=lambda x: x['confidence'], reverse=True)
+            sorted_results = sorted(lang_map.values(), key=lambda x: x["confidence"], reverse=True)
             return sorted_results[:top_n]
 
         # Last resort fallback
-        return [{'language': DEFAULT_LANGUAGE, 'confidence': 0.3, 'method': 'default'}]
+        return [{"language": DEFAULT_LANGUAGE, "confidence": 0.3, "method": "default"}]
 
 
 class MultiLangEngine:
@@ -331,7 +354,7 @@ class MultiLangEngine:
         default_language: str = DEFAULT_LANGUAGE,
         auto_detect: bool = True,
         cache_size: int = 5,
-        fasttext_model_path: Optional[str] = None
+        fasttext_model_path: str | None = None,
     ):
         """
         Initialize multi-language engine.
@@ -347,19 +370,21 @@ class MultiLangEngine:
         self.detector = LanguageDetector(fasttext_model_path) if auto_detect else None
 
         # Cache of engines per language
-        self.engines: Dict[str, SimpleExtractionEngine] = {}
+        self.engines: dict[str, SimpleExtractionEngine] = {}
         self.cache_size = cache_size
 
         # Statistics
         self.stats = {
-            'total_extractions': 0,
-            'languages_detected': {},
-            'cache_hits': 0,
-            'cache_misses': 0
+            "total_extractions": 0,
+            "languages_detected": {},
+            "cache_hits": 0,
+            "cache_misses": 0,
         }
 
-        logger.info(f"MultiLangEngine initialized: default={default_language}, "
-                   f"auto_detect={auto_detect}, cache_size={cache_size}")
+        logger.info(
+            f"MultiLangEngine initialized: default={default_language}, "
+            f"auto_detect={auto_detect}, cache_size={cache_size}"
+        )
 
     def _get_or_create_engine(self, language: str) -> SimpleExtractionEngine:
         """
@@ -373,11 +398,11 @@ class MultiLangEngine:
         """
         # Check cache
         if language in self.engines:
-            self.stats['cache_hits'] += 1
+            self.stats["cache_hits"] += 1
             logger.debug(f"Engine cache hit for language: {language}")
             return self.engines[language]
 
-        self.stats['cache_misses'] += 1
+        self.stats["cache_misses"] += 1
 
         # Check if we need to evict oldest engine (simple FIFO)
         if len(self.engines) >= self.cache_size:
@@ -390,8 +415,10 @@ class MultiLangEngine:
         spacy_model = SPACY_MODELS.get(language)
 
         if not spacy_model:
-            logger.warning(f"No spaCy model for language '{language}', using default '{self.default_language}'")
-            spacy_model = SPACY_MODELS.get(self.default_language, 'en_core_web_sm')
+            logger.warning(
+                f"No spaCy model for language '{language}', using default '{self.default_language}'"
+            )
+            spacy_model = SPACY_MODELS.get(self.default_language, "en_core_web_sm")
             language = self.default_language
 
         # Create new engine
@@ -399,7 +426,7 @@ class MultiLangEngine:
             logger.info(f"Creating new engine for language: {language} (model: {spacy_model})")
             engine = SimpleExtractionEngine(
                 spacy_model=spacy_model,
-                cache_size=100  # Smaller cache per language
+                cache_size=100,  # Smaller cache per language
             )
             self.engines[language] = engine
             return engine
@@ -428,13 +455,13 @@ class MultiLangEngine:
         # Detect
         results = self.detector.detect(text, top_n=1)
 
-        if results and results[0]['confidence'] > 0.3:
-            detected_lang = results[0]['language']
+        if results and results[0]["confidence"] > 0.3:
+            detected_lang = results[0]["language"]
 
             # Update stats
-            if detected_lang not in self.stats['languages_detected']:
-                self.stats['languages_detected'][detected_lang] = 0
-            self.stats['languages_detected'][detected_lang] += 1
+            if detected_lang not in self.stats["languages_detected"]:
+                self.stats["languages_detected"][detected_lang] = 0
+            self.stats["languages_detected"][detected_lang] += 1
 
             return detected_lang
 
@@ -444,12 +471,12 @@ class MultiLangEngine:
     def extract(
         self,
         text: str,
-        language: Optional[str] = None,
+        language: str | None = None,
         top_k: int = 10,
         min_confidence: float = 0.3,
         include_entities: bool = True,
-        include_concepts: bool = True
-    ) -> List[Keyword]:
+        include_concepts: bool = True,
+    ) -> list[Keyword]:
         """
         Extract keywords with automatic language detection.
 
@@ -464,7 +491,7 @@ class MultiLangEngine:
         Returns:
             List of extracted keywords
         """
-        self.stats['total_extractions'] += 1
+        self.stats["total_extractions"] += 1
 
         # Detect or use specified language
         if language is None:
@@ -486,14 +513,14 @@ class MultiLangEngine:
             top_k=top_k,
             min_confidence=min_confidence,
             include_entities=include_entities,
-            include_concepts=include_concepts
+            include_concepts=include_concepts,
         )
 
         logger.info(f"Extracted {len(keywords)} keywords for language '{language}'")
 
         return keywords
 
-    def get_supported_languages(self) -> List[str]:
+    def get_supported_languages(self) -> list[str]:
         """
         Get list of supported language codes.
 
@@ -502,7 +529,7 @@ class MultiLangEngine:
         """
         return list(SPACY_MODELS.keys())
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """
         Get engine statistics.
 
@@ -510,19 +537,19 @@ class MultiLangEngine:
             Dict with usage statistics
         """
         return {
-            'total_extractions': self.stats['total_extractions'],
-            'languages_detected': self.stats['languages_detected'],
-            'cache_hits': self.stats['cache_hits'],
-            'cache_misses': self.stats['cache_misses'],
-            'cache_hit_rate': (
-                self.stats['cache_hits'] / (self.stats['cache_hits'] + self.stats['cache_misses'])
-                if (self.stats['cache_hits'] + self.stats['cache_misses']) > 0
+            "total_extractions": self.stats["total_extractions"],
+            "languages_detected": self.stats["languages_detected"],
+            "cache_hits": self.stats["cache_hits"],
+            "cache_misses": self.stats["cache_misses"],
+            "cache_hit_rate": (
+                self.stats["cache_hits"] / (self.stats["cache_hits"] + self.stats["cache_misses"])
+                if (self.stats["cache_hits"] + self.stats["cache_misses"]) > 0
                 else 0.0
             ),
-            'loaded_languages': list(self.engines.keys()),
-            'supported_languages': self.get_supported_languages(),
-            'auto_detect_enabled': self.auto_detect,
-            'default_language': self.default_language
+            "loaded_languages": list(self.engines.keys()),
+            "supported_languages": self.get_supported_languages(),
+            "auto_detect_enabled": self.auto_detect,
+            "default_language": self.default_language,
         }
 
     def clear_cache(self):
@@ -532,7 +559,7 @@ class MultiLangEngine:
         self.engines.clear()
         logger.info("All language engine caches cleared")
 
-    def preload_languages(self, languages: List[str]):
+    def preload_languages(self, languages: list[str]):
         """
         Preload engines for specific languages.
 

@@ -6,8 +6,8 @@ In-memory experiment store — production would use Redis or PostgreSQL.
 """
 
 import logging
-from typing import Any, Dict, List, Optional
 from datetime import datetime
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
@@ -27,7 +27,6 @@ except ModuleNotFoundError:
         AllocationStrategy,
         Experiment,
         ExperimentStatus,
-        Variant,
     )
 
 logger = logging.getLogger(__name__)
@@ -44,11 +43,12 @@ _store: "ABTestingFramework" = ABTestingFramework(engine=None)  # type: ignore[a
 # Request / Response schemas
 # ---------------------------------------------------------------------------
 
+
 class ExperimentCreateRequest(BaseModel):
     name: str
     description: str = ""
-    variants: List[str]          # e.g. ["control", "treatment"]
-    metric: str                  # primary metric name
+    variants: list[str]  # e.g. ["control", "treatment"]
+    metric: str  # primary metric name
     allocation_strategy: str = "deterministic"
     minimum_sample_size: int = 30
 
@@ -62,6 +62,7 @@ class RecordObservationRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _strategy_from_str(s: str) -> AllocationStrategy:
     mapping = {
@@ -89,14 +90,14 @@ def _get_experiment(name: str) -> Experiment:
 # Endpoints
 # ---------------------------------------------------------------------------
 
+
 @router.post("/experiment", status_code=201)
-def create_experiment(req: ExperimentCreateRequest) -> Dict[str, Any]:
+def create_experiment(req: ExperimentCreateRequest) -> dict[str, Any]:
     """Create and start a new A/B experiment."""
     # Build treatment list (everything except first variant which becomes control)
     if len(req.variants) < 2:
         raise HTTPException(
-            status_code=400,
-            detail="At least 2 variants required (first is control)"
+            status_code=400, detail="At least 2 variants required (first is control)"
         )
 
     control_name = req.variants[0]
@@ -131,7 +132,7 @@ def create_experiment(req: ExperimentCreateRequest) -> Dict[str, Any]:
 
 
 @router.get("/assign/{experiment_name}/{user_id}")
-def assign_variant(experiment_name: str, user_id: str) -> Dict[str, Any]:
+def assign_variant(experiment_name: str, user_id: str) -> dict[str, Any]:
     """
     Deterministic variant assignment for a user.
     Same user_id always returns the same variant for the same experiment.
@@ -141,7 +142,7 @@ def assign_variant(experiment_name: str, user_id: str) -> Dict[str, Any]:
     if variant is None:
         raise HTTPException(
             status_code=409,
-            detail=f"Experiment '{experiment_name}' is not running (status: {exp.status.value})"
+            detail=f"Experiment '{experiment_name}' is not running (status: {exp.status.value})",
         )
     return {
         "experiment": experiment_name,
@@ -152,15 +153,12 @@ def assign_variant(experiment_name: str, user_id: str) -> Dict[str, Any]:
 
 
 @router.post("/record/{experiment_name}", status_code=201)
-async def record_observation(
-    experiment_name: str, req: RecordObservationRequest
-) -> Dict[str, Any]:
+async def record_observation(experiment_name: str, req: RecordObservationRequest) -> dict[str, Any]:
     """Record a metric observation for a variant."""
     exp = _get_experiment(experiment_name)
     if exp.status != ExperimentStatus.RUNNING:
         raise HTTPException(
-            status_code=409,
-            detail=f"Experiment is not running (status: {exp.status.value})"
+            status_code=409, detail=f"Experiment is not running (status: {exp.status.value})"
         )
 
     # Find the variant by name
@@ -189,7 +187,7 @@ async def record_observation(
 
 
 @router.get("/results/{experiment_name}")
-def get_results(experiment_name: str) -> Dict[str, Any]:
+def get_results(experiment_name: str) -> dict[str, Any]:
     """
     Current results: Thompson sampling scores, t-test p-value,
     Cohen's d, confidence intervals, and auto-stop recommendation.
@@ -198,28 +196,25 @@ def get_results(experiment_name: str) -> Dict[str, Any]:
     analysis = _store.analyze_experiment(exp)
 
     # Thompson sampling scores (per variant)
-    thompson_scores: Dict[str, float] = {}
+    thompson_scores: dict[str, float] = {}
     for variant in exp.variants:
         successes = len([m for m in variant.metrics.get(exp.metrics[0], []) if m > 0])
         trials = len(variant.metrics.get(exp.metrics[0], []))
         failures = trials - successes
         import numpy as np
+
         score = float(np.random.beta(successes + 1, failures + 1)) if trials > 0 else 0.5
         thompson_scores[variant.name] = round(score, 4)
 
     # Auto-stop recommendation
-    sample_counts = {
-        v.name: sum(len(vals) for vals in v.metrics.values())
-        for v in exp.variants
-    }
+    sample_counts = {v.name: sum(len(vals) for vals in v.metrics.values()) for v in exp.variants}
     min_samples = min(sample_counts.values()) if sample_counts else 0
     auto_stop_recommendation = "insufficient_data"
     if analysis.get("conclusions"):
         c = analysis["conclusions"][0]
         if c.get("significant"):
             auto_stop_recommendation = (
-                "stop_winner_found" if abs(c.get("improvement", 0)) > 0
-                else "stop_no_winner"
+                "stop_winner_found" if abs(c.get("improvement", 0)) > 0 else "stop_no_winner"
             )
         elif min_samples >= exp.minimum_sample_size:
             auto_stop_recommendation = "continue_not_significant"
@@ -236,7 +231,7 @@ def get_results(experiment_name: str) -> Dict[str, Any]:
 
 
 @router.delete("/experiment/{experiment_name}")
-async def archive_experiment(experiment_name: str) -> Dict[str, Any]:
+async def archive_experiment(experiment_name: str) -> dict[str, Any]:
     """Archive (stop and mark completed) an experiment."""
     exp = _get_experiment(experiment_name)
     if exp.status == ExperimentStatus.RUNNING:

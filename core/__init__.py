@@ -3,12 +3,12 @@ Core components of SIE-X: models and extraction engine.
 """
 
 from .models import (
-    Keyword,
+    BatchExtractionRequest,
     ExtractionOptions,
     ExtractionRequest,
     ExtractionResponse,
-    BatchExtractionRequest,
     HealthResponse,
+    Keyword,
 )
 
 __all__ = [

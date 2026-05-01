@@ -1,6 +1,6 @@
 # SiE_Xo Graphify: Enterprise Knowledge Graph Intelligence
 
-from setuptools import setup, find_packages
+from setuptools import find_packages, setup
 
 setup(
     name="sie_x_graphify",
@@ -14,26 +14,22 @@ setup(
         "fastapi>=0.104.0",
         "uvicorn>=0.24.0",
         "pydantic>=2.5.0",
-        
         # AI/ML dependencies
         "sentence-transformers>=2.2.0",
         "spacy>=3.7.0",
         "transformers>=4.35.0",
         "faiss-cpu>=1.7.0",
         "torch>=2.1.0",
-        
         # Graph dependencies
         "networkx>=3.2.0",
         "neo4j>=5.14.0",
         "pyvis>=0.3.0",
         "leidenalg>=0.10.0",
-        
         # Enterprise dependencies
         "python-jose[cryptography]>=3.3.0",
         "python-multipart>=0.0.6",
         "redis>=5.0.0",
         "kafka-python>=2.0.0",
-        
         # Utilities
         "aiofiles>=23.2.0",
         "httpx>=0.25.0",

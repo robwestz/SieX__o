@@ -18,8 +18,8 @@ Commands:
 from __future__ import annotations
 
 import json
-import sys
 import os
+import sys
 
 # Ensure the parent of sie_x is on the path (sie_x lives under D:/)
 _PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,13 +43,17 @@ def _print_table(headers: list[str], rows: list[list]) -> None:
             col_widths[i] = max(col_widths[i], len(str(cell)))
 
     sep = "+-" + "-+-".join("-" * w for w in col_widths) + "-+"
-    header_row = "| " + " | ".join(str(h).ljust(col_widths[i]) for i, h in enumerate(headers)) + " |"
+    header_row = (
+        "| " + " | ".join(str(h).ljust(col_widths[i]) for i, h in enumerate(headers)) + " |"
+    )
 
     click.echo(sep)
     click.echo(header_row)
     click.echo(sep)
     for row in rows:
-        line = "| " + " | ".join(str(cell).ljust(col_widths[i]) for i, cell in enumerate(row)) + " |"
+        line = (
+            "| " + " | ".join(str(cell).ljust(col_widths[i]) for i, cell in enumerate(row)) + " |"
+        )
         click.echo(line)
     click.echo(sep)
 
@@ -57,6 +61,7 @@ def _print_table(headers: list[str], rows: list[list]) -> None:
 def _check_spacy() -> bool:
     try:
         import spacy  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -65,6 +70,7 @@ def _check_spacy() -> bool:
 def _check_sentence_transformers() -> bool:
     try:
         import sentence_transformers  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -73,6 +79,7 @@ def _check_sentence_transformers() -> bool:
 # ---------------------------------------------------------------------------
 # CLI group
 # ---------------------------------------------------------------------------
+
 
 @click.group()
 def main() -> None:
@@ -83,11 +90,13 @@ def main() -> None:
 # siex version
 # ---------------------------------------------------------------------------
 
+
 @main.command()
 def version() -> None:
     """Print the SIE-X version."""
     try:
         from sie_x.core.config import get_config
+
         cfg = get_config()
         click.echo(f"SIE-X v{VERSION}  (engine_mode={cfg.engine_mode}, port={cfg.api_port})")
     except Exception:
@@ -97,6 +106,7 @@ def version() -> None:
 # ---------------------------------------------------------------------------
 # siex serve
 # ---------------------------------------------------------------------------
+
 
 @main.command()
 @click.option("--host", default=None, help="Bind host (default: from config / 0.0.0.0)")
@@ -112,6 +122,7 @@ def serve(host: str | None, port: int | None, reload: bool) -> None:
 
     try:
         from sie_x.core.config import get_config
+
         cfg = get_config()
         _host = host or cfg.api_host
         _port = port or cfg.api_port
@@ -133,16 +144,26 @@ def serve(host: str | None, port: int | None, reload: bool) -> None:
 # siex extract
 # ---------------------------------------------------------------------------
 
+
 @main.command()
 @click.argument("text")
 @click.option("--top-k", default=10, show_default=True, help="Max keywords to return")
-@click.option("--mode", default="BALANCED", show_default=True,
-              type=click.Choice(["FAST", "BALANCED", "ADVANCED", "ULTRA"], case_sensitive=False),
-              help="Extraction quality mode")
+@click.option(
+    "--mode",
+    default="BALANCED",
+    show_default=True,
+    type=click.Choice(["FAST", "BALANCED", "ADVANCED", "ULTRA"], case_sensitive=False),
+    help="Extraction quality mode",
+)
 @click.option("--language", default="en", show_default=True, help="ISO 639-1 language code")
-@click.option("--format", "output_format", default="table",
-              type=click.Choice(["json", "table"], case_sensitive=False),
-              show_default=True, help="Output format")
+@click.option(
+    "--format",
+    "output_format",
+    default="table",
+    type=click.Choice(["json", "table"], case_sensitive=False),
+    show_default=True,
+    help="Output format",
+)
 def extract(text: str, top_k: int, mode: str, language: str, output_format: str) -> None:
     """Extract keywords from TEXT.
 
@@ -177,7 +198,9 @@ def extract(text: str, top_k: int, mode: str, language: str, output_format: str)
         click.echo(f"ERROR: Could not import SimpleSemanticEngine: {e}", err=True)
         sys.exit(1)
 
-    click.echo(f"Extracting keywords (top_k={top_k}, mode={mode.upper()}, lang={language})...", err=True)
+    click.echo(
+        f"Extracting keywords (top_k={top_k}, mode={mode.upper()}, lang={language})...", err=True
+    )
 
     try:
         engine = SimpleSemanticEngine()
@@ -193,29 +216,34 @@ def extract(text: str, top_k: int, mode: str, language: str, output_format: str)
     if output_format == "json":
         output = []
         for kw in keywords:
-            output.append({
-                "keyword": kw.text,
-                "score": round(kw.score, 4),
-                "confidence": round(getattr(kw, "confidence", 0.0), 4),
-                "type": getattr(kw, "type", "CONCEPT"),
-                "count": getattr(kw, "count", 1),
-            })
+            output.append(
+                {
+                    "keyword": kw.text,
+                    "score": round(kw.score, 4),
+                    "confidence": round(getattr(kw, "confidence", 0.0), 4),
+                    "type": getattr(kw, "type", "CONCEPT"),
+                    "count": getattr(kw, "count", 1),
+                }
+            )
         click.echo(json.dumps(output, indent=2, ensure_ascii=False))
     else:
         rows = []
         for kw in keywords:
-            rows.append([
-                kw.text,
-                f"{kw.score:.4f}",
-                f"{getattr(kw, 'confidence', 0.0):.4f}",
-                getattr(kw, "type", "CONCEPT"),
-            ])
+            rows.append(
+                [
+                    kw.text,
+                    f"{kw.score:.4f}",
+                    f"{getattr(kw, 'confidence', 0.0):.4f}",
+                    getattr(kw, "type", "CONCEPT"),
+                ]
+            )
         _print_table(["keyword", "score", "confidence", "type"], rows)
 
 
 # ---------------------------------------------------------------------------
 # siex pipeline
 # ---------------------------------------------------------------------------
+
 
 @main.command()
 @click.argument("text")
@@ -252,8 +280,8 @@ def pipeline(text: str, steps: str) -> None:
         sys.exit(1)
 
     try:
+        from sie_x.core.pipeline import ExportStep, ExtractStep, Pipeline
         from sie_x.core.simple_engine import SimpleSemanticEngine
-        from sie_x.core.pipeline import Pipeline, ExtractStep, ExportStep
     except ImportError as e:
         click.echo(f"ERROR: Could not import pipeline components: {e}", err=True)
         sys.exit(1)
@@ -285,8 +313,10 @@ def pipeline(text: str, steps: str) -> None:
         click.echo(f"Warnings: {result.errors}", err=True)
 
     if result.keywords:
-        rows = [[kw.text, f"{kw.score:.4f}", f"{getattr(kw, 'confidence', 0.0):.4f}"]
-                for kw in result.keywords]
+        rows = [
+            [kw.text, f"{kw.score:.4f}", f"{getattr(kw, 'confidence', 0.0):.4f}"]
+            for kw in result.keywords
+        ]
         _print_table(["keyword", "score", "confidence"], rows)
 
     click.echo(f"\nTimings: {json.dumps({k: round(v, 4) for k, v in result.timings.items()})}")
@@ -295,6 +325,7 @@ def pipeline(text: str, steps: str) -> None:
 # ---------------------------------------------------------------------------
 # siex health
 # ---------------------------------------------------------------------------
+
 
 @main.command()
 @click.option("--verbose", is_flag=True, default=False, help="Show full result details")
@@ -313,12 +344,16 @@ def health(verbose: bool) -> None:
     if _check_spacy() and _check_sentence_transformers():
         try:
             from sie_x.core.simple_engine import SimpleSemanticEngine
+
             engine_instance = SimpleSemanticEngine()
         except Exception:
             pass  # fall through to mock mode
 
     if engine_instance is None:
-        click.echo("INFO: Running health checks with mock engine (spacy/sentence-transformers not installed).", err=True)
+        click.echo(
+            "INFO: Running health checks with mock engine (spacy/sentence-transformers not installed).",
+            err=True,
+        )
 
     results = run_all(engine=engine_instance)
 
@@ -351,6 +386,7 @@ def health(verbose: bool) -> None:
 # siex status
 # ---------------------------------------------------------------------------
 
+
 @main.command()
 def status() -> None:
     """Show SIE-X registry and engine status."""
@@ -359,8 +395,9 @@ def status() -> None:
     # Config
     try:
         from sie_x.core.config import get_config
+
         cfg = get_config()
-        click.echo(f"  Config loaded:    YES")
+        click.echo("  Config loaded:    YES")
         click.echo(f"  Engine mode:      {cfg.engine_mode}")
         click.echo(f"  API port:         {cfg.api_port}")
         click.echo(f"  Audit enabled:    {cfg.audit_enabled}")
@@ -369,53 +406,67 @@ def status() -> None:
         click.echo(f"  Config loaded:    NO ({e})")
 
     # ML deps
-    click.echo(f"\n  spacy installed:              {'YES' if _check_spacy() else 'NO  <- pip install spacy'}")
-    click.echo(f"  sentence-transformers:        {'YES' if _check_sentence_transformers() else 'NO  <- pip install sentence-transformers'}")
+    click.echo(
+        f"\n  spacy installed:              {'YES' if _check_spacy() else 'NO  <- pip install spacy'}"
+    )
+    click.echo(
+        f"  sentence-transformers:        {'YES' if _check_sentence_transformers() else 'NO  <- pip install sentence-transformers'}"
+    )
 
     try:
         import torch  # noqa: F401
-        click.echo(f"  torch installed:              YES")
+
+        click.echo("  torch installed:              YES")
     except ImportError:
-        click.echo(f"  torch installed:              NO  (optional, GPU extraction)")
+        click.echo("  torch installed:              NO  (optional, GPU extraction)")
 
     try:
         import prometheus_client  # noqa: F401
-        click.echo(f"  prometheus_client:            YES")
+
+        click.echo("  prometheus_client:            YES")
     except ImportError:
-        click.echo(f"  prometheus_client:            NO  (optional, metrics endpoint)")
+        click.echo("  prometheus_client:            NO  (optional, metrics endpoint)")
 
     try:
         import redis  # noqa: F401
-        click.echo(f"  redis:                        YES")
+
+        click.echo("  redis:                        YES")
     except ImportError:
-        click.echo(f"  redis:                        NO  (optional, distributed cache)")
+        click.echo("  redis:                        NO  (optional, distributed cache)")
 
     # API server check
     try:
         import httpx
+
         try:
             from sie_x.core.config import get_config
+
             port = get_config().api_port
         except Exception:
             port = 8000
         with httpx.Client(timeout=1.0) as client:
             resp = client.get(f"http://localhost:{port}/health")
-            click.echo(f"\n  API server:       RUNNING (localhost:{port}, status={resp.status_code})")
+            click.echo(
+                f"\n  API server:       RUNNING (localhost:{port}, status={resp.status_code})"
+            )
     except Exception:
-        click.echo(f"\n  API server:       NOT RUNNING (start with: siex serve)")
+        click.echo("\n  API server:       NOT RUNNING (start with: siex serve)")
 
 
 # ---------------------------------------------------------------------------
 # siex config
 # ---------------------------------------------------------------------------
 
+
 @main.command("config")
-@click.option("--show-secrets", is_flag=True, default=False,
-              help="Show secret values (redis URLs, etc.)")
+@click.option(
+    "--show-secrets", is_flag=True, default=False, help="Show secret values (redis URLs, etc.)"
+)
 def show_config(show_secrets: bool) -> None:
     """Display the active SIE-X configuration."""
     try:
         from sie_x.core.config import get_config
+
         cfg = get_config()
     except Exception as e:
         click.echo(f"ERROR: Could not load config: {e}", err=True)

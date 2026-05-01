@@ -46,7 +46,7 @@ def load_spacy_model(model_name: str) -> Any:
         logger.info(f"Loaded spaCy model: {model_name}")
         return nlp
 
-    except OSError as e:
+    except OSError:
         # Model not found - try to download it
         logger.warning(f"spaCy model '{model_name}' not found, attempting auto-download...")
 
@@ -55,7 +55,7 @@ def load_spacy_model(model_name: str) -> Any:
             subprocess.check_call(
                 [sys.executable, "-m", "spacy", "download", model_name],
                 stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
+                stderr=subprocess.PIPE,
             )
             logger.info(f"Successfully downloaded spaCy model: {model_name}")
 
@@ -122,7 +122,7 @@ def download_spacy_model(model_name: str, force: bool = False) -> bool:
         subprocess.check_call(
             [sys.executable, "-m", "spacy", "download", model_name],
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
+            stderr=subprocess.PIPE,
         )
         logger.info(f"Successfully downloaded: {model_name}")
         return True

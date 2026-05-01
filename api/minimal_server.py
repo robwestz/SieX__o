@@ -8,57 +8,55 @@ Run with:
     uvicorn sie_x.api.minimal_server:app --reload
 """
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request, status, Depends
+import json
+import logging
+import time
+from collections import defaultdict
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import OAuth2PasswordRequestForm
-import time
-import logging
-from typing import Optional, List, Dict, Any
-from datetime import datetime
-from collections import defaultdict
-import asyncio
-import json
-from functools import lru_cache
-from pathlib import Path
-
-from sie_x.core.config import get_config as _get_siex_config
-from sie_x.api.audit_routes import router as audit_router, log_extraction_audit
-from sie_x.core.simple_engine import SimpleSemanticEngine
-from sie_x.core.streaming import StreamingExtractor, ChunkConfig
-from sie_x.core.language_detector import MultiLangEngine
-from sie_x.core.models import (
-    ExtractionRequest,
-    ExtractionResponse,
-    BatchExtractionRequest,
-    HealthResponse,
-    Keyword,
-    ExtractionOptions
-)
 from sie_x.api.ab_routes import router as ab_router
+from sie_x.api.audit_routes import log_extraction_audit
+from sie_x.api.audit_routes import router as audit_router
 from sie_x.api.auth import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    FAKE_USERS_DB,
     Token,
     User,
     create_access_token,
     get_current_active_user,
     verify_password,
-    FAKE_USERS_DB,
-    ACCESS_TOKEN_EXPIRE_MINUTES
 )
+from sie_x.core.config import get_config as _get_siex_config
+from sie_x.core.language_detector import MultiLangEngine
+from sie_x.core.models import (
+    BatchExtractionRequest,
+    ExtractionOptions,
+    ExtractionRequest,
+    ExtractionResponse,
+    HealthResponse,
+)
+from sie_x.core.simple_engine import SimpleSemanticEngine
+from sie_x.core.streaming import StreamingExtractor
 from sie_x.monitoring.metrics import (
-    get_metrics_app,
-    REQUESTS_TOTAL,
-    REQUEST_LATENCY,
+    ACTIVE_REQUESTS,
     ERRORS_TOTAL,
     KEYWORDS_EXTRACTED,
-    ACTIVE_REQUESTS,
+    REQUEST_LATENCY,
+    REQUESTS_TOTAL,
+    get_metrics_app,
 )
 from sie_x.monitoring.observability import observability_manager
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -68,7 +66,7 @@ app = FastAPI(
     description="Semantic Intelligence Engine X - Keyword Extraction API",
     version="1.0.0",
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url="/redoc",
 )
 
 # Mount Prometheus metrics
@@ -90,48 +88,43 @@ app.add_middleware(
 )
 
 # Global engine instances
-engine: Optional[SimpleSemanticEngine] = None
-streaming_extractor: Optional[StreamingExtractor] = None
-multilang_engine: Optional[MultiLangEngine] = None
+engine: SimpleSemanticEngine | None = None
+streaming_extractor: StreamingExtractor | None = None
+multilang_engine: MultiLangEngine | None = None
 
 # Simple rate limiting
-rate_limit_store: Dict[str, List[float]] = defaultdict(list)
+rate_limit_store: dict[str, list[float]] = defaultdict(list)
 RATE_LIMIT_REQUESTS = 10
 RATE_LIMIT_WINDOW = 1.0  # seconds
 
 # Track startup time for uptime calculation
-startup_time: Optional[datetime] = None
+startup_time: datetime | None = None
 
 # Statistics (Legacy internal stats, now we use Prometheus too)
-stats = {
-    "total_extractions": 0,
-    "total_processing_time": 0.0,
-    "errors": 0
-}
+stats = {"total_extractions": 0, "total_processing_time": 0.0, "errors": 0}
 
 
 def check_rate_limit(client_ip: str) -> bool:
     """
     Simple in-memory rate limiting.
-    
+
     Args:
         client_ip: Client IP address
-    
+
     Returns:
         True if request is allowed, False if rate limit exceeded
     """
     now = time.time()
-    
+
     # Clean old requests
     rate_limit_store[client_ip] = [
-        req_time for req_time in rate_limit_store[client_ip]
-        if now - req_time < RATE_LIMIT_WINDOW
+        req_time for req_time in rate_limit_store[client_ip] if now - req_time < RATE_LIMIT_WINDOW
     ]
-    
+
     # Check limit
     if len(rate_limit_store[client_ip]) >= RATE_LIMIT_REQUESTS:
         return False
-    
+
     # Add this request
     rate_limit_store[client_ip].append(now)
     return True
@@ -142,7 +135,7 @@ async def monitor_requests(request: Request, call_next):
     """Middleware for monitoring and rate limiting."""
     start_time = time.time()
     ACTIVE_REQUESTS.inc()
-    
+
     # Rate limiting logic
     client_ip = request.client.host if request.client else "unknown"
     if request.url.path != "/health" and not check_rate_limit(client_ip):
@@ -150,26 +143,23 @@ async def monitor_requests(request: Request, call_next):
         REQUESTS_TOTAL.labels(method=request.method, endpoint=request.url.path, status="429").inc()
         return JSONResponse(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            content={"error": "Rate limit exceeded. Please try again later."}
+            content={"error": "Rate limit exceeded. Please try again later."},
         )
 
     try:
         response = await call_next(request)
         process_time = time.time() - start_time
         response.headers["X-Process-Time"] = str(process_time)
-        
+
         # Record metrics
         REQUESTS_TOTAL.labels(
-            method=request.method, 
-            endpoint=request.url.path, 
-            status=str(response.status_code)
+            method=request.method, endpoint=request.url.path, status=str(response.status_code)
         ).inc()
-        
-        REQUEST_LATENCY.labels(
-            method=request.method, 
-            endpoint=request.url.path
-        ).observe(process_time)
-        
+
+        REQUEST_LATENCY.labels(method=request.method, endpoint=request.url.path).observe(
+            process_time
+        )
+
         return response
     except Exception as e:
         ERRORS_TOTAL.labels(type=type(e).__name__).inc()
@@ -221,6 +211,7 @@ async def startup_event():
         # Initialize audit trail (creates DB tables, starts background worker)
         try:
             from sie_x.audit.lineage import get_audit_manager
+
             audit_mgr = get_audit_manager()
             await audit_mgr.initialize()
             logger.info("Audit trail initialized successfully")
@@ -236,7 +227,7 @@ async def startup_event():
 async def shutdown_event():
     """Cleanup on shutdown."""
     logger.info("Shutting down SIE-X API server...")
-    
+
     if engine:
         engine.clear_cache()
         logger.info("Engine cache cleared")
@@ -261,8 +252,8 @@ async def root():
             "metrics": "/metrics",
             "maps_routing_pack": "/knowledge/maps-routing-pack",
             "maps_routing_pack_page": "/knowledge/maps-routing-pack/page",
-            "docs": "/docs"
-        }
+            "docs": "/docs",
+        },
     }
 
 
@@ -270,7 +261,7 @@ async def root():
 async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends()):
     """
     Login endpoint to get JWT access token.
-    
+
     Use username/password from form data.
     Default credentials (dev):
     - admin / admin
@@ -283,7 +274,7 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     user = user_dict
     if not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
@@ -291,13 +282,12 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-        
+
     access_token_expires = datetime.timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": user.username, "role": user.role},
-        expires_delta=access_token_expires
+        data={"sub": user.username, "role": user.role}, expires_delta=access_token_expires
     )
-    
+
     return {"access_token": access_token, "token_type": "bearer"}
 
 
@@ -306,25 +296,22 @@ async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends(
 _WORK_IN_PROGRESS_ROOT = Path(__file__).resolve().parents[2]
 _MAPS_VAULT_ROOT = _WORK_IN_PROGRESS_ROOT / "maps-knowledge-vault"
 _MAPS_ROUTING_PACK_PATH = (
-    _WORK_IN_PROGRESS_ROOT
-    / "siex-knowledge-fusion"
-    / "artifacts"
-    / "maps-routing-pack.json"
+    _WORK_IN_PROGRESS_ROOT / "siex-knowledge-fusion" / "artifacts" / "maps-routing-pack.json"
 )
 
 
 @lru_cache(maxsize=1)
-def _load_maps_routing_pack() -> Dict[str, Any]:
+def _load_maps_routing_pack() -> dict[str, Any]:
     if not _MAPS_ROUTING_PACK_PATH.exists():
         raise FileNotFoundError(f"Maps routing pack not found: {_MAPS_ROUTING_PACK_PATH}")
     return json.loads(_MAPS_ROUTING_PACK_PATH.read_text(encoding="utf-8"))
 
 
 def _filter_pack_items(
-    items: List[Dict[str, Any]],
-    q: Optional[str],
-    api: Optional[str],
-) -> List[Dict[str, Any]]:
+    items: list[dict[str, Any]],
+    q: str | None,
+    api: str | None,
+) -> list[dict[str, Any]]:
     out = items
     if api:
         api_l = api.strip().lower()
@@ -344,8 +331,8 @@ def _filter_pack_items(
 
 @app.get("/knowledge/maps-routing-pack", tags=["knowledge"])
 async def get_maps_routing_pack(
-    q: Optional[str] = None,
-    api: Optional[str] = None,
+    q: str | None = None,
+    api: str | None = None,
     limit: int = 25,
     offset: int = 0,
 ):
@@ -427,7 +414,7 @@ async def extract_keywords(
     http_request: Request,
     request: ExtractionRequest,
     background_tasks: BackgroundTasks,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """
     Extract keywords from text.
@@ -446,8 +433,7 @@ async def extract_keywords(
     """
     if not engine:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Engine not initialized"
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Engine not initialized"
         )
 
     import uuid as _uuid
@@ -471,7 +457,7 @@ async def extract_keywords(
                 top_k=options.top_k,
                 min_confidence=options.min_confidence,
                 include_entities=options.include_entities,
-                include_concepts=options.include_concepts
+                include_concepts=options.include_concepts,
             )
 
         processing_time = time.time() - start_time
@@ -499,8 +485,8 @@ async def extract_keywords(
             metadata={
                 "text_length": len(request.text),
                 "url": request.url,
-                "options": options.model_dump()
-            }
+                "options": options.model_dump(),
+            },
         )
 
         logger.info(
@@ -513,85 +499,76 @@ async def extract_keywords(
     except ValueError as e:
         stats["errors"] += 1
         logger.warning(f"Validation error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
         stats["errors"] += 1
         logger.error(f"Extraction error: {e}", exc_info=True)
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Extraction failed: {str(e)}"
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Extraction failed: {str(e)}"
         )
 
 
-@app.post("/extract/batch", response_model=List[ExtractionResponse], tags=["extraction"])
+@app.post("/extract/batch", response_model=list[ExtractionResponse], tags=["extraction"])
 async def extract_batch(
-    request: BatchExtractionRequest,
-    current_user: User = Depends(get_current_active_user)
+    request: BatchExtractionRequest, current_user: User = Depends(get_current_active_user)
 ):
     """
     Extract keywords from multiple texts in batch.
-    
+
     Args:
         request: BatchExtractionRequest with multiple items
         current_user: Authenticated user (Required)
-    
+
     Returns:
         List of ExtractionResponse objects
     """
     if not engine:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Engine not initialized"
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Engine not initialized"
         )
-    
+
     try:
         start_time = time.time()
-        
+
         # Process each item
         results = []
         total_keywords = 0
-        
+
         for item in request.items:
             # Use item options or batch options or defaults
             options = item.options or request.options or ExtractionOptions()
-            
+
             item_start = time.time()
             keywords = engine.extract(
                 text=item.text,
                 top_k=options.top_k,
                 min_confidence=options.min_confidence,
                 include_entities=options.include_entities,
-                include_concepts=options.include_concepts
+                include_concepts=options.include_concepts,
             )
             item_time = time.time() - item_start
-            
+
             total_keywords += len(keywords)
-            
+
             response = ExtractionResponse(
                 keywords=keywords,
                 processing_time=item_time,
                 version="1.0.0",
-                metadata={
-                    "text_length": len(item.text),
-                    "url": item.url
-                }
+                metadata={"text_length": len(item.text), "url": item.url},
             )
             results.append(response)
-            
+
             stats["total_extractions"] += 1
             stats["total_processing_time"] += item_time
-        
+
         KEYWORDS_EXTRACTED.inc(total_keywords)
-        
+
         total_time = time.time() - start_time
         logger.info(
             f"Batch processed {len(request.items)} items in {total_time:.3f}s "
             f"(avg: {total_time/len(request.items):.3f}s per item)"
         )
-        
+
         return results
 
     except Exception as e:
@@ -599,14 +576,13 @@ async def extract_batch(
         logger.error(f"Batch extraction error: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Batch extraction failed: {str(e)}"
+            detail=f"Batch extraction failed: {str(e)}",
         )
 
 
 @app.post("/extract/stream", tags=["extraction"])
 async def extract_stream(
-    request: ExtractionRequest,
-    current_user: User = Depends(get_current_active_user)
+    request: ExtractionRequest, current_user: User = Depends(get_current_active_user)
 ):
     """
     Stream keyword extraction for large documents.
@@ -627,7 +603,7 @@ async def extract_stream(
     if not streaming_extractor:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Streaming extractor not initialized"
+            detail="Streaming extractor not initialized",
         )
 
     # Get options or use defaults
@@ -640,17 +616,17 @@ async def extract_stream(
                 text=request.text,
                 top_k=options.top_k,
                 min_confidence=options.min_confidence,
-                merge_final=True
+                merge_final=True,
             ):
                 # Format as SSE
                 data = json.dumps(chunk_result)
                 yield f"data: {data}\n\n"
 
                 # Update stats for merged result
-                if chunk_result.get('is_merged_result'):
+                if chunk_result.get("is_merged_result"):
                     stats["total_extractions"] += 1
-                    if 'keywords' in chunk_result:
-                        KEYWORDS_EXTRACTED.inc(len(chunk_result['keywords']))
+                    if "keywords" in chunk_result:
+                        KEYWORDS_EXTRACTED.inc(len(chunk_result["keywords"]))
 
             # Send completion event
             yield "event: complete\ndata: {}\n\n"
@@ -667,15 +643,14 @@ async def extract_stream(
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
-            "X-Accel-Buffering": "no"  # Disable nginx buffering
-        }
+            "X-Accel-Buffering": "no",  # Disable nginx buffering
+        },
     )
 
 
 @app.post("/extract/multilang", response_model=ExtractionResponse, tags=["extraction"])
 async def extract_multilang(
-    request: ExtractionRequest,
-    current_user: User = Depends(get_current_active_user)
+    request: ExtractionRequest, current_user: User = Depends(get_current_active_user)
 ):
     """
     Extract keywords with automatic language detection.
@@ -703,7 +678,7 @@ async def extract_multilang(
     if not multilang_engine:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Multi-language engine not initialized"
+            detail="Multi-language engine not initialized",
         )
 
     try:
@@ -714,8 +689,8 @@ async def extract_multilang(
 
         # Check if language is forced via metadata
         forced_language = None
-        if request.metadata and 'language' in request.metadata:
-            forced_language = request.metadata['language']
+        if request.metadata and "language" in request.metadata:
+            forced_language = request.metadata["language"]
 
         # Extract keywords with language detection
         keywords = multilang_engine.extract(
@@ -724,7 +699,7 @@ async def extract_multilang(
             top_k=options.top_k,
             min_confidence=options.min_confidence,
             include_entities=options.include_entities,
-            include_concepts=options.include_concepts
+            include_concepts=options.include_concepts,
         )
 
         processing_time = time.time() - start_time
@@ -747,8 +722,8 @@ async def extract_multilang(
                 "url": request.url,
                 "detected_language": detected_lang,
                 "language_forced": forced_language is not None,
-                "options": options.model_dump()
-            }
+                "options": options.model_dump(),
+            },
         )
 
         logger.info(
@@ -761,16 +736,13 @@ async def extract_multilang(
     except ValueError as e:
         stats["errors"] += 1
         logger.warning(f"Validation error: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:
         stats["errors"] += 1
         logger.error(f"Multilang extraction error: {e}", exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Multilang extraction failed: {str(e)}"
+            detail=f"Multilang extraction failed: {str(e)}",
         )
 
 
@@ -783,126 +755,101 @@ async def list_languages():
         Dictionary with supported languages and usage stats
     """
     if not multilang_engine:
-        return {
-            "status": "not_initialized",
-            "supported_languages": []
-        }
+        return {"status": "not_initialized", "supported_languages": []}
 
     try:
         stats = multilang_engine.get_stats()
 
         return {
             "status": "ready",
-            "supported_languages": stats['supported_languages'],
-            "loaded_languages": stats['loaded_languages'],
-            "auto_detect_enabled": stats['auto_detect_enabled'],
-            "default_language": stats['default_language'],
+            "supported_languages": stats["supported_languages"],
+            "loaded_languages": stats["loaded_languages"],
+            "auto_detect_enabled": stats["auto_detect_enabled"],
+            "default_language": stats["default_language"],
             "statistics": {
-                "total_extractions": stats['total_extractions'],
-                "languages_detected": stats['languages_detected'],
-                "cache_hit_rate": stats['cache_hit_rate']
-            }
+                "total_extractions": stats["total_extractions"],
+                "languages_detected": stats["languages_detected"],
+                "cache_hit_rate": stats["cache_hit_rate"],
+            },
         }
 
     except Exception as e:
         logger.error(f"Error listing languages: {e}")
-        return {
-            "status": "error",
-            "error": str(e)
-        }
+        return {"status": "error", "error": str(e)}
 
 
 @app.get("/health", response_model=HealthResponse, tags=["monitoring"])
 async def health_check():
     """
     Health check endpoint.
-    
+
     Returns:
         HealthResponse with system status
     """
     if not engine or not startup_time:
-        return HealthResponse(
-            status="unhealthy",
-            version="1.0.0",
-            models_loaded=[],
-            uptime=0.0
-        )
-    
+        return HealthResponse(status="unhealthy", version="1.0.0", models_loaded=[], uptime=0.0)
+
     try:
         # Calculate uptime
         uptime = (datetime.now() - startup_time).total_seconds()
-        
+
         # Get loaded models
         engine_stats = engine.get_stats()
         models = [
             engine_stats.get("model_name", "unknown"),
-            engine_stats.get("spacy_model", "unknown")
+            engine_stats.get("spacy_model", "unknown"),
         ]
-        
+
         return HealthResponse(
-            status="healthy",
-            version="1.0.0",
-            models_loaded=models,
-            uptime=uptime
+            status="healthy", version="1.0.0", models_loaded=models, uptime=uptime
         )
-        
+
     except Exception as e:
         logger.error(f"Health check error: {e}")
-        return HealthResponse(
-            status="degraded",
-            version="1.0.0",
-            models_loaded=[],
-            uptime=0.0
-        )
+        return HealthResponse(status="degraded", version="1.0.0", models_loaded=[], uptime=0.0)
 
 
 @app.get("/models", tags=["monitoring"])
 async def list_models():
     """
     List available models and their status.
-    
+
     Returns:
         Dictionary with model information
     """
     if not engine:
-        return {
-            "status": "not_initialized",
-            "models": []
-        }
-    
+        return {"status": "not_initialized", "models": []}
+
     try:
         engine_stats = engine.get_stats()
-        
+
         return {
             "status": "ready",
             "models": [
                 {
                     "name": engine_stats.get("model_name", "unknown"),
                     "type": "sentence_transformer",
-                    "status": "loaded"
+                    "status": "loaded",
                 },
                 {
                     "name": engine_stats.get("spacy_model", "unknown"),
                     "type": "spacy_nlp",
-                    "status": "loaded"
-                }
+                    "status": "loaded",
+                },
             ],
-            "cache_size": engine_stats.get("cache_size", 0)
+            "cache_size": engine_stats.get("cache_size", 0),
         }
-        
+
     except Exception as e:
         logger.error(f"Error listing models: {e}")
-        return {
-            "status": "error",
-            "error": str(e)
-        }
+        return {"status": "error", "error": str(e)}
 
 
 @app.get("/stats", tags=["monitoring"])
 async def get_stats():
     """
     Get API usage statistics.
-    
+
     Returns:
         Dictionary with statistics
     """
@@ -911,18 +858,18 @@ async def get_stats():
         if stats["total_extractions"] > 0
         else 0.0
     )
-    
+
     engine_stats = engine.get_stats() if engine else {}
-    
+
     return {
         "api_stats": {
             "total_extractions": stats["total_extractions"],
             "total_processing_time": stats["total_processing_time"],
             "average_processing_time": avg_time,
-            "errors": stats["errors"]
+            "errors": stats["errors"],
         },
         "engine_stats": engine_stats,
-        "uptime": (datetime.now() - startup_time).total_seconds() if startup_time else 0.0
+        "uptime": (datetime.now() - startup_time).total_seconds() if startup_time else 0.0,
     }
 
 
@@ -930,17 +877,19 @@ async def get_stats():
 async def registry_status():
     """Return a JSON snapshot of the ServiceRegistry (all registered components + health)."""
     from sie_x.core.registry import get_registry
+
     return get_registry().to_dict()
 
 
 # Run with: uvicorn sie_x.api.minimal_server:app --reload --host 0.0.0.0 --port 8000
 if __name__ == "__main__":
     import uvicorn
+
     _cfg = _get_siex_config()
     uvicorn.run(
         "sie_x.api.minimal_server:app",
         host=_cfg.api_host,
         port=_cfg.api_port,
         reload=True,
-        log_level="info"
+        log_level="info",
     )

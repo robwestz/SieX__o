@@ -1,4 +1,5 @@
 """Test bootstrap: make graphify-5 importable without installing it."""
+
 from __future__ import annotations
 
 import sys

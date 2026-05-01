@@ -2,19 +2,31 @@
 Comprehensive data lineage and audit trail system.
 """
 
-from typing import Dict, Any, List, Optional, Union
+import asyncio
+import json
+import logging
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-import uuid
-import json
 from enum import Enum
-import asyncio
-from sqlalchemy import Column, String, DateTime, JSON, Float, Integer, ForeignKey, Index, select, text
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.orm import sessionmaker, relationship
+from typing import Any, Optional
+
 import networkx as nx
-import logging
+from sqlalchemy import (
+    JSON,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    select,
+    text,
+)
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import relationship, sessionmaker
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +35,7 @@ Base = declarative_base()
 
 class AuditEventType(Enum):
     """Types of audit events."""
+
     EXTRACTION_STARTED = "extraction_started"
     EXTRACTION_COMPLETED = "extraction_completed"
     EXTRACTION_FAILED = "extraction_failed"
@@ -40,18 +53,20 @@ class AuditEventType(Enum):
 @dataclass
 class DataLineageNode:
     """Node in the data lineage graph."""
+
     node_id: str
     node_type: str  # 'input', 'process', 'output', 'model', 'cache'
     timestamp: datetime
-    metadata: Dict[str, Any]
-    parent_ids: List[str] = field(default_factory=list)
-    child_ids: List[str] = field(default_factory=list)
+    metadata: dict[str, Any]
+    parent_ids: list[str] = field(default_factory=list)
+    child_ids: list[str] = field(default_factory=list)
 
 
 # Database Models
 class AuditLog(Base):
     """Audit log database model."""
-    __tablename__ = 'audit_logs'
+
+    __tablename__ = "audit_logs"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     timestamp = Column(DateTime, default=datetime.utcnow, index=True)
@@ -68,14 +83,15 @@ class AuditLog(Base):
     user_agent = Column(String(255))
 
     __table_args__ = (
-        Index('idx_audit_user_time', 'user_id', 'timestamp'),
-        Index('idx_audit_resource', 'resource_type', 'resource_id'),
+        Index("idx_audit_user_time", "user_id", "timestamp"),
+        Index("idx_audit_resource", "resource_type", "resource_id"),
     )
 
 
 class DataLineage(Base):
     """Data lineage tracking model."""
-    __tablename__ = 'data_lineage'
+
+    __tablename__ = "data_lineage"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     node_id = Column(String(36), unique=True, index=True)
@@ -88,24 +104,21 @@ class DataLineage(Base):
 
     # Self-referential many-to-many for lineage graph
     parent_edges = relationship(
-        "LineageEdge",
-        foreign_keys="LineageEdge.child_id",
-        back_populates="child_node"
+        "LineageEdge", foreign_keys="LineageEdge.child_id", back_populates="child_node"
     )
     child_edges = relationship(
-        "LineageEdge",
-        foreign_keys="LineageEdge.parent_id",
-        back_populates="parent_node"
+        "LineageEdge", foreign_keys="LineageEdge.parent_id", back_populates="parent_node"
     )
 
 
 class LineageEdge(Base):
     """Edge in the lineage graph."""
-    __tablename__ = 'lineage_edges'
+
+    __tablename__ = "lineage_edges"
 
     id = Column(Integer, primary_key=True)
-    parent_id = Column(String(36), ForeignKey('data_lineage.node_id'))
-    child_id = Column(String(36), ForeignKey('data_lineage.node_id'))
+    parent_id = Column(String(36), ForeignKey("data_lineage.node_id"))
+    child_id = Column(String(36), ForeignKey("data_lineage.node_id"))
     edge_type = Column(String(50))
     audit_metadata = Column("metadata", JSON)  # 'metadata' reserved by SQLAlchemy declarative
 
@@ -113,14 +126,15 @@ class LineageEdge(Base):
     child_node = relationship("DataLineage", foreign_keys=[child_id])
 
     __table_args__ = (
-        Index('idx_lineage_parent', 'parent_id'),
-        Index('idx_lineage_child', 'child_id'),
+        Index("idx_lineage_parent", "parent_id"),
+        Index("idx_lineage_child", "child_id"),
     )
 
 
 class ComplianceLog(Base):
     """Compliance-specific audit log."""
-    __tablename__ = 'compliance_logs'
+
+    __tablename__ = "compliance_logs"
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     timestamp = Column(DateTime, default=datetime.utcnow, index=True)
@@ -138,9 +152,7 @@ class AuditManager:
 
     def __init__(self, database_url: str, enable_compliance: bool = True):
         self.engine = create_async_engine(database_url, echo=False)
-        self.async_session = sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self.async_session = sessionmaker(self.engine, class_=AsyncSession, expire_on_commit=False)
         self.enable_compliance = enable_compliance
         self.lineage_graph = nx.DiGraph()
         self._audit_queue = asyncio.Queue(maxsize=1000)
@@ -156,18 +168,18 @@ class AuditManager:
         asyncio.create_task(self._audit_worker())
 
     async def log_event(
-            self,
-            event_type: AuditEventType,
-            user_id: Optional[str] = None,
-            session_id: Optional[str] = None,
-            resource_id: Optional[str] = None,
-            resource_type: Optional[str] = None,
-            action: Optional[str] = None,
-            status: str = "success",
-            duration_ms: Optional[float] = None,
-            metadata: Optional[Dict[str, Any]] = None,
-            ip_address: Optional[str] = None,
-            user_agent: Optional[str] = None
+        self,
+        event_type: AuditEventType,
+        user_id: str | None = None,
+        session_id: str | None = None,
+        resource_id: str | None = None,
+        resource_type: str | None = None,
+        action: str | None = None,
+        status: str = "success",
+        duration_ms: float | None = None,
+        metadata: dict[str, Any] | None = None,
+        ip_address: str | None = None,
+        user_agent: str | None = None,
     ):
         """Log an audit event."""
         audit_log = AuditLog(
@@ -181,20 +193,20 @@ class AuditManager:
             duration_ms=duration_ms,
             audit_metadata=metadata or {},
             ip_address=ip_address,
-            user_agent=user_agent
+            user_agent=user_agent,
         )
 
         # Queue for async processing
         await self._audit_queue.put(audit_log)
 
     async def track_lineage(
-            self,
-            node_type: str,
-            operation: str,
-            input_data: Optional[Any] = None,
-            output_data: Optional[Any] = None,
-            parent_nodes: Optional[List[str]] = None,
-            metadata: Optional[Dict[str, Any]] = None
+        self,
+        node_type: str,
+        operation: str,
+        input_data: Any | None = None,
+        output_data: Any | None = None,
+        parent_nodes: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> str:
         """Track data lineage for an operation."""
         node_id = str(uuid.uuid4())
@@ -210,7 +222,7 @@ class AuditManager:
             operation=operation,
             input_hash=input_hash,
             output_hash=output_hash,
-            audit_metadata=metadata or {}
+            audit_metadata=metadata or {},
         )
 
         async with self.async_session() as session:
@@ -223,7 +235,7 @@ class AuditManager:
                         parent_id=parent_id,
                         child_id=node_id,
                         edge_type="data_flow",
-                        audit_metadata={}
+                        audit_metadata={},
                     )
                     session.add(edge)
 
@@ -231,10 +243,7 @@ class AuditManager:
 
         # Update in-memory graph
         self.lineage_graph.add_node(
-            node_id,
-            node_type=node_type,
-            operation=operation,
-            timestamp=datetime.utcnow()
+            node_id, node_type=node_type, operation=operation, timestamp=datetime.utcnow()
         )
 
         if parent_nodes:
@@ -244,14 +253,14 @@ class AuditManager:
         return node_id
 
     async def log_compliance_event(
-            self,
-            regulation: str,
-            event_type: str,
-            data_subject: str,
-            purpose: str,
-            legal_basis: str,
-            retention_period: int,
-            metadata: Optional[Dict[str, Any]] = None
+        self,
+        regulation: str,
+        event_type: str,
+        data_subject: str,
+        purpose: str,
+        legal_basis: str,
+        retention_period: int,
+        metadata: dict[str, Any] | None = None,
     ):
         """Log compliance-specific events."""
         if not self.enable_compliance:
@@ -264,7 +273,7 @@ class AuditManager:
             purpose=purpose,
             legal_basis=legal_basis,
             retention_period=retention_period,
-            audit_metadata=metadata or {}
+            audit_metadata=metadata or {},
         )
 
         async with self.async_session() as session:
@@ -272,11 +281,8 @@ class AuditManager:
             await session.commit()
 
     async def get_lineage_trace(
-            self,
-            node_id: str,
-            direction: str = "both",
-            max_depth: int = 10
-    ) -> Dict[str, Any]:
+        self, node_id: str, direction: str = "both", max_depth: int = 10
+    ) -> dict[str, Any]:
         """Get lineage trace for a node."""
         async with self.async_session() as session:
             # Build lineage graph from database
@@ -294,16 +300,12 @@ class AuditManager:
                 "node_id": node_id,
                 "upstream": upstream,
                 "downstream": downstream,
-                "graph": self._build_lineage_graph_viz(node_id, upstream, downstream)
+                "graph": self._build_lineage_graph_viz(node_id, upstream, downstream),
             }
 
     async def _trace_upstream(
-            self,
-            session: AsyncSession,
-            node_id: str,
-            max_depth: int,
-            current_depth: int = 0
-    ) -> List[Dict[str, Any]]:
+        self, session: AsyncSession, node_id: str, max_depth: int, current_depth: int = 0
+    ) -> list[dict[str, Any]]:
         """Trace upstream lineage."""
         if current_depth >= max_depth:
             return []
@@ -318,7 +320,7 @@ class AuditManager:
                 WHERE le.child_id = :node_id
                 """
             ),
-            {"node_id": node_id}
+            {"node_id": node_id},
         )
 
         upstream_nodes = []
@@ -329,7 +331,7 @@ class AuditManager:
                 "operation": row.operation,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
                 "metadata": row.node_metadata,
-                "edge_metadata": row.edge_metadata
+                "edge_metadata": row.edge_metadata,
             }
 
             # Recursive trace
@@ -342,12 +344,8 @@ class AuditManager:
         return upstream_nodes
 
     async def _trace_downstream(
-            self,
-            session: AsyncSession,
-            node_id: str,
-            max_depth: int,
-            current_depth: int = 0
-    ) -> List[Dict[str, Any]]:
+        self, session: AsyncSession, node_id: str, max_depth: int, current_depth: int = 0
+    ) -> list[dict[str, Any]]:
         """Trace downstream lineage."""
         if current_depth >= max_depth:
             return []
@@ -362,7 +360,7 @@ class AuditManager:
                 WHERE le.parent_id = :node_id
                 """
             ),
-            {"node_id": node_id}
+            {"node_id": node_id},
         )
 
         downstream_nodes = []
@@ -373,7 +371,7 @@ class AuditManager:
                 "operation": row.operation,
                 "created_at": row.created_at.isoformat() if row.created_at else None,
                 "metadata": row.node_metadata,
-                "edge_metadata": row.edge_metadata
+                "edge_metadata": row.edge_metadata,
             }
 
             # Recursive trace
@@ -386,13 +384,13 @@ class AuditManager:
         return downstream_nodes
 
     async def query_audit_logs(
-            self,
-            filters: Dict[str, Any],
-            start_time: Optional[datetime] = None,
-            end_time: Optional[datetime] = None,
-            limit: int = 100,
-            offset: int = 0
-    ) -> List[Dict[str, Any]]:
+        self,
+        filters: dict[str, Any],
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
         """Query audit logs with filters (async-compatible via select())."""
         async with self.async_session() as session:
             # BUG FIX: was session.query(AuditLog) — sync ORM query inside async session.
@@ -400,14 +398,14 @@ class AuditManager:
             stmt = select(AuditLog)
 
             # Apply filters
-            if 'user_id' in filters:
-                stmt = stmt.where(AuditLog.user_id == filters['user_id'])
-            if 'event_type' in filters:
-                stmt = stmt.where(AuditLog.event_type == filters['event_type'])
-            if 'resource_type' in filters:
-                stmt = stmt.where(AuditLog.resource_type == filters['resource_type'])
-            if 'status' in filters:
-                stmt = stmt.where(AuditLog.status == filters['status'])
+            if "user_id" in filters:
+                stmt = stmt.where(AuditLog.user_id == filters["user_id"])
+            if "event_type" in filters:
+                stmt = stmt.where(AuditLog.event_type == filters["event_type"])
+            if "resource_type" in filters:
+                stmt = stmt.where(AuditLog.resource_type == filters["resource_type"])
+            if "status" in filters:
+                stmt = stmt.where(AuditLog.status == filters["status"])
 
             # Time range
             if start_time:
@@ -431,17 +429,14 @@ class AuditManager:
                     "action": log.action,
                     "status": log.status,
                     "duration_ms": log.duration_ms,
-                    "metadata": log.audit_metadata
+                    "metadata": log.audit_metadata,
                 }
                 for log in result.scalars()
             ]
 
     async def generate_compliance_report(
-            self,
-            regulation: str,
-            start_date: datetime,
-            end_date: datetime
-    ) -> Dict[str, Any]:
+        self, regulation: str, start_date: datetime, end_date: datetime
+    ) -> dict[str, Any]:
         """Generate compliance report."""
         async with self.async_session() as session:
             # Get compliance events
@@ -456,11 +451,7 @@ class AuditManager:
                     ORDER BY timestamp
                     """
                 ),
-                {
-                    "regulation": regulation,
-                    "start_date": start_date,
-                    "end_date": end_date
-                }
+                {"regulation": regulation, "start_date": start_date, "end_date": end_date},
             )
 
             events = result.fetchall()
@@ -468,44 +459,46 @@ class AuditManager:
             # Analyze events
             report = {
                 "regulation": regulation,
-                "period": {
-                    "start": start_date.isoformat(),
-                    "end": end_date.isoformat()
-                },
+                "period": {"start": start_date.isoformat(), "end": end_date.isoformat()},
                 "summary": {
                     "total_events": len(events),
                     "by_type": {},
                     "by_purpose": {},
-                    "by_legal_basis": {}
+                    "by_legal_basis": {},
                 },
-                "events": []
+                "events": [],
             }
 
             for event in events:
                 # Update summaries
                 event_type = event.event_type
-                report["summary"]["by_type"][event_type] = \
+                report["summary"]["by_type"][event_type] = (
                     report["summary"]["by_type"].get(event_type, 0) + 1
+                )
 
                 purpose = event.purpose
-                report["summary"]["by_purpose"][purpose] = \
+                report["summary"]["by_purpose"][purpose] = (
                     report["summary"]["by_purpose"].get(purpose, 0) + 1
+                )
 
                 legal_basis = event.legal_basis
-                report["summary"]["by_legal_basis"][legal_basis] = \
+                report["summary"]["by_legal_basis"][legal_basis] = (
                     report["summary"]["by_legal_basis"].get(legal_basis, 0) + 1
+                )
 
                 # Add event details
                 ts = event.timestamp
-                report["events"].append({
-                    "id": event.id,
-                    "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
-                    "event_type": event.event_type,
-                    "data_subject": event.data_subject,
-                    "purpose": event.purpose,
-                    "legal_basis": event.legal_basis,
-                    "retention_period": event.retention_period
-                })
+                report["events"].append(
+                    {
+                        "id": event.id,
+                        "timestamp": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
+                        "event_type": event.event_type,
+                        "data_subject": event.data_subject,
+                        "purpose": event.purpose,
+                        "legal_basis": event.legal_basis,
+                        "retention_period": event.retention_period,
+                    }
+                )
 
             return report
 
@@ -518,18 +511,14 @@ class AuditManager:
             try:
                 # Get audit log from queue
                 try:
-                    audit_log = await asyncio.wait_for(
-                        self._audit_queue.get(),
-                        timeout=1.0
-                    )
+                    audit_log = await asyncio.wait_for(self._audit_queue.get(), timeout=1.0)
                     batch.append(audit_log)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     pass
 
                 # Flush batch if needed
                 should_flush = (
-                        len(batch) >= 100 or
-                        asyncio.get_event_loop().time() - last_flush > 5.0
+                    len(batch) >= 100 or asyncio.get_event_loop().time() - last_flush > 5.0
                 )
 
                 if should_flush and batch:
@@ -557,34 +546,26 @@ class AuditManager:
         return hashlib.sha256(content.encode()).hexdigest()
 
     def _build_lineage_graph_viz(
-            self,
-            node_id: str,
-            upstream: List[Dict],
-            downstream: List[Dict]
-    ) -> Dict[str, Any]:
+        self, node_id: str, upstream: list[dict], downstream: list[dict]
+    ) -> dict[str, Any]:
         """Build visualization data for lineage graph."""
         nodes = []
         edges = []
 
         # Add center node
-        nodes.append({
-            "id": node_id,
-            "label": f"Current: {node_id[:8]}",
-            "type": "center"
-        })
+        nodes.append({"id": node_id, "label": f"Current: {node_id[:8]}", "type": "center"})
 
         # Add upstream nodes
         def add_upstream_nodes(node_list, parent_id):
             for node in node_list:
-                nodes.append({
-                    "id": node["node_id"],
-                    "label": f"{node['node_type']}: {node['node_id'][:8]}",
-                    "type": "upstream"
-                })
-                edges.append({
-                    "from": node["node_id"],
-                    "to": parent_id
-                })
+                nodes.append(
+                    {
+                        "id": node["node_id"],
+                        "label": f"{node['node_type']}: {node['node_id'][:8]}",
+                        "type": "upstream",
+                    }
+                )
+                edges.append({"from": node["node_id"], "to": parent_id})
                 add_upstream_nodes(node.get("upstream", []), node["node_id"])
 
         add_upstream_nodes(upstream, node_id)
@@ -592,23 +573,19 @@ class AuditManager:
         # Add downstream nodes
         def add_downstream_nodes(node_list, parent_id):
             for node in node_list:
-                nodes.append({
-                    "id": node["node_id"],
-                    "label": f"{node['node_type']}: {node['node_id'][:8]}",
-                    "type": "downstream"
-                })
-                edges.append({
-                    "from": parent_id,
-                    "to": node["node_id"]
-                })
+                nodes.append(
+                    {
+                        "id": node["node_id"],
+                        "label": f"{node['node_type']}: {node['node_id'][:8]}",
+                        "type": "downstream",
+                    }
+                )
+                edges.append({"from": parent_id, "to": node["node_id"]})
                 add_downstream_nodes(node.get("downstream", []), node["node_id"])
 
         add_downstream_nodes(downstream, node_id)
 
-        return {
-            "nodes": nodes,
-            "edges": edges
-        }
+        return {"nodes": nodes, "edges": edges}
 
 
 # ---------------------------------------------------------------------------
@@ -618,7 +595,7 @@ class AuditManager:
 _default_manager: Optional["AuditManager"] = None
 
 
-def get_audit_manager(database_url: Optional[str] = None) -> "AuditManager":
+def get_audit_manager(database_url: str | None = None) -> "AuditManager":
     """Return the process-level AuditManager, creating one if needed.
 
     Falls back to an async SQLite in-memory database so the audit trail works

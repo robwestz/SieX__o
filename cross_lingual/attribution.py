@@ -18,52 +18,53 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
-
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Output models
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class TokenScore:
     """Attribution score for a single token."""
+
     token: str
-    shap_value: float        # SHAP φ_i for this token
-    lime_weight: float       # LIME coefficient (0.0 if LIME unavailable)
-    combined: float          # Weighted average: 0.6 * shap + 0.4 * lime
+    shap_value: float  # SHAP φ_i for this token
+    lime_weight: float  # LIME coefficient (0.0 if LIME unavailable)
+    combined: float  # Weighted average: 0.6 * shap + 0.4 * lime
 
 
 @dataclass
 class LanguageAttribution:
     """Attribution result for one language."""
+
     language_code: str
     language_name: str
-    top_keywords: List[str]           # Keywords extracted by this language's model
-    token_scores: List[TokenScore]    # Ranked by |combined| descending
-    pivot_tokens: List[str]           # Tokens in top-5 ONLY for this language
-    model_hint: str                   # Sentence model used
+    top_keywords: list[str]  # Keywords extracted by this language's model
+    token_scores: list[TokenScore]  # Ranked by |combined| descending
+    pivot_tokens: list[str]  # Tokens in top-5 ONLY for this language
+    model_hint: str  # Sentence model used
     extraction_available: bool = True
-    error: Optional[str] = None
+    error: str | None = None
 
 
 @dataclass
 class CrossLingualResult:
     """Full cross-lingual attribution comparison."""
+
     text: str
-    languages: List[str]
-    attributions: List[LanguageAttribution]
-    shared_tokens: List[str]            # Tokens in top-5 across ALL languages
-    divergence_tokens: List[str]        # Tokens driving language disagreement
+    languages: list[str]
+    attributions: list[LanguageAttribution]
+    shared_tokens: list[str]  # Tokens in top-5 across ALL languages
+    divergence_tokens: list[str]  # Tokens driving language disagreement
     processing_time_s: float = 0.0
     ml_deps_available: bool = True
-    notes: List[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
         """Return a human-readable one-paragraph summary."""
-        langs = ", ".join(
-            f"{a.language_name} ({a.language_code})" for a in self.attributions
-        )
+        langs = ", ".join(f"{a.language_name} ({a.language_code})" for a in self.attributions)
         shared = ", ".join(self.shared_tokens) if self.shared_tokens else "(none)"
         diverge = ", ".join(self.divergence_tokens) if self.divergence_tokens else "(none)"
         return (
@@ -78,6 +79,7 @@ class CrossLingualResult:
 # ---------------------------------------------------------------------------
 # CrossLingualAttributor
 # ---------------------------------------------------------------------------
+
 
 class CrossLingualAttributor:
     """
@@ -111,8 +113,8 @@ class CrossLingualAttributor:
 
         # Lazily initialised
         self._multilingual_engine: Any = None
-        self._shap_available: Optional[bool] = None
-        self._ml_available: Optional[bool] = None
+        self._shap_available: bool | None = None
+        self._ml_available: bool | None = None
 
     # ------------------------------------------------------------------
     # Public API
@@ -121,7 +123,7 @@ class CrossLingualAttributor:
     def explain_cross_lingual(
         self,
         text: str,
-        languages: List[str],
+        languages: list[str],
         top_k: int = 10,
     ) -> CrossLingualResult:
         """
@@ -137,7 +139,7 @@ class CrossLingualAttributor:
             and cross-language token-level comparison.
         """
         t0 = time.perf_counter()
-        notes: List[str] = []
+        notes: list[str] = []
 
         # Probe dependency availability once
         shap_ok = self._probe_shap()
@@ -148,7 +150,7 @@ class CrossLingualAttributor:
         if not ml_ok:
             notes.append(self._ST_INSTALL_HINT)
 
-        attributions: List[LanguageAttribution] = []
+        attributions: list[LanguageAttribution] = []
         for lang_code in languages:
             attr = self._attribute_language(
                 text=text,
@@ -192,9 +194,9 @@ class CrossLingualAttributor:
         model_hint = config.sentence_model if config else "LaBSE (fallback)"
 
         # --- Step 1: Extract keywords for this language ---
-        keywords: List[str] = []
+        keywords: list[str] = []
         extraction_ok = True
-        error: Optional[str] = None
+        error: str | None = None
 
         if use_ml:
             try:
@@ -215,11 +217,9 @@ class CrossLingualAttributor:
             token_scores = self._frequency_attribute(text, keywords[:5])
 
         # --- Step 3: Pivot tokens (unique to this language's top-5) ---
-        top5_tokens = set(
-            t for ts in token_scores[:5] for t in ts.token.split()
-        )
+        top5_tokens = set(t for ts in token_scores[:5] for t in ts.token.split())
         # Pivot tokens computed later during cross-language comparison
-        pivot_tokens: List[str] = []
+        pivot_tokens: list[str] = []
 
         return LanguageAttribution(
             language_code=lang_code,
@@ -236,9 +236,7 @@ class CrossLingualAttributor:
     # Keyword extraction helpers
     # ------------------------------------------------------------------
 
-    def _extract_keywords_sync(
-        self, text: str, lang_code: str, top_k: int
-    ) -> List[str]:
+    def _extract_keywords_sync(self, text: str, lang_code: str, top_k: int) -> list[str]:
         """
         Synchronous wrapper — runs the async multilingual engine via asyncio.
 
@@ -248,6 +246,7 @@ class CrossLingualAttributor:
 
         if self._multilingual_engine is None:
             from multilingual.engine import MultilingualEngine  # type: ignore
+
             self._multilingual_engine = MultilingualEngine()
 
         loop = asyncio.new_event_loop()
@@ -261,21 +260,59 @@ class CrossLingualAttributor:
         finally:
             loop.close()
 
-    def _stub_extract(self, text: str, top_k: int) -> List[str]:
+    def _stub_extract(self, text: str, top_k: int) -> list[str]:
         """
         Frequency-based stub extraction — no ML required.
 
         Removes common stop words and returns most frequent content words.
         """
         STOPWORDS = {
-            'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to',
-            'for', 'of', 'with', 'by', 'from', 'is', 'are', 'was', 'were',
-            'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did',
-            'will', 'would', 'could', 'should', 'may', 'might', 'must',
-            'that', 'this', 'it', 'its', 'not', 'as', 'up', 'out',
+            "the",
+            "a",
+            "an",
+            "and",
+            "or",
+            "but",
+            "in",
+            "on",
+            "at",
+            "to",
+            "for",
+            "of",
+            "with",
+            "by",
+            "from",
+            "is",
+            "are",
+            "was",
+            "were",
+            "be",
+            "been",
+            "being",
+            "have",
+            "has",
+            "had",
+            "do",
+            "does",
+            "did",
+            "will",
+            "would",
+            "could",
+            "should",
+            "may",
+            "might",
+            "must",
+            "that",
+            "this",
+            "it",
+            "its",
+            "not",
+            "as",
+            "up",
+            "out",
         }
         tokens = re.findall(r"[A-Za-zÀ-ÿ\u0400-\u04FF\u4E00-\u9FFF]+", text)
-        freq: Dict[str, int] = {}
+        freq: dict[str, int] = {}
         for tok in tokens:
             low = tok.lower()
             if low not in STOPWORDS and len(tok) > 2:
@@ -287,9 +324,7 @@ class CrossLingualAttributor:
     # SHAP / attribution helpers
     # ------------------------------------------------------------------
 
-    def _shap_attribute(
-        self, text: str, keywords: List[str]
-    ) -> List[TokenScore]:
+    def _shap_attribute(self, text: str, keywords: list[str]) -> list[TokenScore]:
         """
         Compute token-level SHAP attributions using a lightweight TF-IDF
         surrogate model (works without any neural model).
@@ -298,8 +333,8 @@ class CrossLingualAttributor:
         without requiring an active SemanticIntelligenceEngine.
         """
         try:
-            import shap  # type: ignore
             import numpy as np
+            import shap  # type: ignore
             from sklearn.feature_extraction.text import TfidfVectorizer
             from sklearn.linear_model import LogisticRegression
             from sklearn.pipeline import make_pipeline
@@ -311,18 +346,18 @@ class CrossLingualAttributor:
 
         # Build tiny training set: positive = sentences containing keywords,
         # negative = randomly shuffled sentences without them.
-        sentences = re.split(r'(?<=[.!?])\s+', text)
+        sentences = re.split(r"(?<=[.!?])\s+", text)
         if len(sentences) < 4:
-            sentences = sentences * 4   # replicate for minimal training set
+            sentences = sentences * 4  # replicate for minimal training set
 
         positive = [s for s in sentences if any(kw in s.lower() for kw in keywords)]
         negative = [s for s in sentences if s not in positive]
 
         # Ensure both classes have at least 1 sample
         if not positive:
-            positive = sentences[:max(1, len(sentences) // 2)]
+            positive = sentences[: max(1, len(sentences) // 2)]
         if not negative:
-            negative = sentences[len(positive):]
+            negative = sentences[len(positive) :]
         if not negative:
             negative = [s[::-1] for s in positive]  # reversed as synthetic negatives
 
@@ -345,20 +380,18 @@ class CrossLingualAttributor:
             return self._frequency_attribute(text, keywords)
 
         # Extract token→shap mapping (positive-class column)
-        token_shap: Dict[str, float] = {}
+        token_shap: dict[str, float] = {}
         try:
             tokens = shap_values.data[0]
             values = shap_values.values[0][:, 1]  # class=1 column
-            for tok, val in zip(tokens, values):
+            for tok, val in zip(tokens, values, strict=False):
                 token_shap[tok.lower()] = float(val)
         except Exception:
             pass
 
         return self._build_token_scores(text, keywords, token_shap)
 
-    def _frequency_attribute(
-        self, text: str, keywords: List[str]
-    ) -> List[TokenScore]:
+    def _frequency_attribute(self, text: str, keywords: list[str]) -> list[TokenScore]:
         """
         Frequency-based fallback attribution — no ML required.
 
@@ -367,7 +400,7 @@ class CrossLingualAttributor:
         """
         tokens = re.findall(r"[A-Za-zÀ-ÿ\u0400-\u04FF\u4E00-\u9FFF]+", text)
         total = max(len(tokens), 1)
-        freq: Dict[str, int] = {}
+        freq: dict[str, int] = {}
         for tok in tokens:
             freq[tok.lower()] = freq.get(tok.lower(), 0) + 1
 
@@ -381,29 +414,34 @@ class CrossLingualAttributor:
     def _build_token_scores(
         self,
         text: str,
-        keywords: List[str],
-        token_shap: Dict[str, float],
-    ) -> List[TokenScore]:
+        keywords: list[str],
+        token_shap: dict[str, float],
+    ) -> list[TokenScore]:
         """Merge SHAP scores into ranked TokenScore list."""
         # Gather candidate tokens from text + keyword list
-        text_tokens = list(dict.fromkeys(
-            t.lower() for t in re.findall(r"[A-Za-zÀ-ÿ\u0400-\u04FF\u4E00-\u9FFF]+", text)
-            if len(t) > 2
-        ))
+        text_tokens = list(
+            dict.fromkeys(
+                t.lower()
+                for t in re.findall(r"[A-Za-zÀ-ÿ\u0400-\u04FF\u4E00-\u9FFF]+", text)
+                if len(t) > 2
+            )
+        )
         kw_tokens = [kw.lower() for kw in keywords]
         candidates = list(dict.fromkeys(kw_tokens + text_tokens))[:40]
 
-        scores: List[TokenScore] = []
+        scores: list[TokenScore] = []
         for tok in candidates:
             shap_val = token_shap.get(tok, 0.0)
             # LIME weight not computed in this path — default 0
             combined = shap_val
-            scores.append(TokenScore(
-                token=tok,
-                shap_value=round(shap_val, 4),
-                lime_weight=0.0,
-                combined=round(combined, 4),
-            ))
+            scores.append(
+                TokenScore(
+                    token=tok,
+                    shap_value=round(shap_val, 4),
+                    lime_weight=0.0,
+                    combined=round(combined, 4),
+                )
+            )
 
         scores.sort(key=lambda s: abs(s.combined), reverse=True)
         return scores[:20]
@@ -413,8 +451,8 @@ class CrossLingualAttributor:
     # ------------------------------------------------------------------
 
     def _compute_cross_language_tokens(
-        self, attributions: List[LanguageAttribution]
-    ) -> Tuple[List[str], List[str]]:
+        self, attributions: list[LanguageAttribution]
+    ) -> tuple[list[str], list[str]]:
         """
         Identify shared and divergence tokens across all attributions.
 
@@ -424,20 +462,19 @@ class CrossLingualAttributor:
         if not attributions:
             return [], []
 
-        top5_sets = [
-            {ts.token for ts in attr.token_scores[:5]}
-            for attr in attributions
-        ]
+        top5_sets = [{ts.token for ts in attr.token_scores[:5]} for attr in attributions]
 
         shared = sorted(set.intersection(*top5_sets)) if top5_sets else []
 
         # Compute pivot tokens per language
         all_top5 = set.union(*top5_sets) if top5_sets else set()
-        for attr, top5 in zip(attributions, top5_sets):
+        for attr, top5 in zip(attributions, top5_sets, strict=False):
             others = all_top5 - top5
-            attr.pivot_tokens = sorted(top5 - set.union(
-                *[s for s in top5_sets if s is not top5]
-            ) if len(top5_sets) > 1 else top5)
+            attr.pivot_tokens = sorted(
+                top5 - set.union(*[s for s in top5_sets if s is not top5])
+                if len(top5_sets) > 1
+                else top5
+            )
 
         # Divergence = tokens NOT shared, but present in ≥1 language's top-5
         divergence = sorted(all_top5 - set(shared))[:10]
@@ -453,6 +490,7 @@ class CrossLingualAttributor:
             try:
                 import shap  # noqa: F401
                 import sklearn  # noqa: F401
+
                 self._shap_available = True
             except ImportError:
                 self._shap_available = False
@@ -462,6 +500,7 @@ class CrossLingualAttributor:
         if self._ml_available is None:
             try:
                 import sentence_transformers  # noqa: F401
+
                 self._ml_available = True
             except ImportError:
                 self._ml_available = False

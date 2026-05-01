@@ -9,7 +9,8 @@
       "Exec(rm)",
       "Exec(cp)",
       "Exec(mkdir)",
-      "Exec(git commit)"
+      "Exec(git commit)",
+      "Exec(git push)"
     ]
   }
 }

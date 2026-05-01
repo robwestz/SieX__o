@@ -54,7 +54,7 @@ Usage example
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING
 
 from sie_x.core.models import Keyword
 
@@ -72,13 +72,13 @@ class BaseTransformer(ABC):
 
     def __init__(self) -> None:
         """Initialise the transformer. engine is attached later via inject()."""
-        self.engine: "SemanticIntelligenceEngine | None" = None
+        self.engine: SemanticIntelligenceEngine | None = None
 
     # ------------------------------------------------------------------
     # Concrete methods (provided by base; do not override without reason)
     # ------------------------------------------------------------------
 
-    def inject(self, engine: "SemanticIntelligenceEngine") -> "BaseTransformer":
+    def inject(self, engine: SemanticIntelligenceEngine) -> BaseTransformer:
         """
         Attach this transformer to a SemanticIntelligenceEngine.
 
@@ -113,7 +113,7 @@ class BaseTransformer(ABC):
         """
 
     @abstractmethod
-    def transform_extraction(self, keywords: List[Keyword]) -> List[Keyword]:
+    def transform_extraction(self, keywords: list[Keyword]) -> list[Keyword]:
         """
         Apply domain-specific transformations to a list of extracted keywords.
 
@@ -136,7 +136,7 @@ class BaseTransformer(ABC):
     # Optional methods (subclass MAY override)
     # ------------------------------------------------------------------
 
-    def get_explanation_hooks(self) -> Dict[str, object]:
+    def get_explanation_hooks(self) -> dict[str, object]:
         """
         Return XAI explanation hooks for this transformer.
 

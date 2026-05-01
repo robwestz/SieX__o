@@ -1,4 +1,5 @@
 """ASGI application entry-point for the SiE_Xo knowledge-graph service."""
+
 from __future__ import annotations
 
 import logging
@@ -18,6 +19,8 @@ from fastapi import FastAPI  # noqa: E402 — after sys.path bootstrap
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from sie_x_graphify.api.graph_routes import router, set_engine  # noqa: E402
+from sie_x_graphify.api.metrics import PrometheusMiddleware, metrics_router  # noqa: E402
+from sie_x_graphify.api.security_headers import SecurityHeadersMiddleware  # noqa: E402
 from sie_x_graphify.core.knowledge_graph import KnowledgeGraphEngine  # noqa: E402
 
 _log = logging.getLogger(__name__)
@@ -37,7 +40,15 @@ set_engine(_engine)
 
 app = FastAPI(title="SiE_Xo Knowledge Graph", version="0.2.0")
 
+# Security headers must be registered first so they appear on every response,
+# including auth-rejected requests handled by later middleware.
+app.add_middleware(SecurityHeadersMiddleware)
+
+# Prometheus instrumentation — records latency + request count per route.
+app.add_middleware(PrometheusMiddleware)
+
 app.include_router(router)
+app.include_router(metrics_router)
 
 
 @app.get("/healthz")

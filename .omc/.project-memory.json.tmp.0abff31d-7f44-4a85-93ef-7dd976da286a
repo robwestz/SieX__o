@@ -1,0 +1,761 @@
+{
+  "version": "1.0.0",
+  "lastScanned": 1777640018278,
+  "projectRoot": "C:\\Virtuell hd\\SiE_Xo",
+  "techStack": {
+    "languages": [
+      {
+        "name": "Python",
+        "version": null,
+        "confidence": "high",
+        "markers": [
+          "pyproject.toml",
+          "requirements.txt"
+        ]
+      }
+    ],
+    "frameworks": [
+      {
+        "name": "fastapi",
+        "version": null,
+        "category": "backend"
+      },
+      {
+        "name": "pytest",
+        "version": null,
+        "category": "testing"
+      }
+    ],
+    "packageManager": "pip",
+    "runtime": null
+  },
+  "build": {
+    "buildCommand": null,
+    "testCommand": "pytest",
+    "lintCommand": "ruff check",
+    "devCommand": null,
+    "scripts": {}
+  },
+  "conventions": {
+    "namingStyle": null,
+    "importStyle": null,
+    "testPattern": null,
+    "fileOrganization": null
+  },
+  "structure": {
+    "isMonorepo": false,
+    "workspaces": [],
+    "mainDirectories": [
+      "docs",
+      "examples",
+      "static",
+      "tests"
+    ],
+    "gitBranches": null
+  },
+  "customNotes": [],
+  "directoryMap": {
+    "adapters": {
+      "path": "adapters",
+      "purpose": null,
+      "fileCount": 4,
+      "lastAccessed": 1777640015889,
+      "keyFiles": [
+        "base.py",
+        "content_writer.py",
+        "writer.py",
+        "__init__.py"
+      ]
+    },
+    "agents": {
+      "path": "agents",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1777640017425,
+      "keyFiles": [
+        "__init__.py"
+      ]
+    },
+    "api": {
+      "path": "api",
+      "purpose": "API routes",
+      "fileCount": 8,
+      "lastAccessed": 1777640017427,
+      "keyFiles": [
+        "ab_routes.py",
+        "audit_routes.py",
+        "auth.py",
+        "middleware.py",
+        "minimal_server.py"
+      ]
+    },
+    "audit": {
+      "path": "audit",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017428,
+      "keyFiles": [
+        "lineage.py",
+        "__init__.py"
+      ]
+    },
+    "auth": {
+      "path": "auth",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1777640017430,
+      "keyFiles": [
+        "__init__.py"
+      ]
+    },
+    "automl": {
+      "path": "automl",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017434,
+      "keyFiles": [
+        "optimizer.py",
+        "__init__.py"
+      ]
+    },
+    "cache": {
+      "path": "cache",
+      "purpose": null,
+      "fileCount": 3,
+      "lastAccessed": 1777640017436,
+      "keyFiles": [
+        "manager.py",
+        "redis_cache.py",
+        "__init__.py"
+      ]
+    },
+    "chunking": {
+      "path": "chunking",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017438,
+      "keyFiles": [
+        "chunker.py",
+        "__init__.py"
+      ]
+    },
+    "core": {
+      "path": "core",
+      "purpose": null,
+      "fileCount": 17,
+      "lastAccessed": 1777640017440,
+      "keyFiles": [
+        "config.py",
+        "contracts.py",
+        "engine.py",
+        "extractors.py",
+        "interfaces.md"
+      ]
+    },
+    "cross_lingual": {
+      "path": "cross_lingual",
+      "purpose": null,
+      "fileCount": 3,
+      "lastAccessed": 1777640017441,
+      "keyFiles": [
+        "attribution.py",
+        "example.py",
+        "__init__.py"
+      ]
+    },
+    "docs": {
+      "path": "docs",
+      "purpose": "Documentation",
+      "fileCount": 1,
+      "lastAccessed": 1777640017443,
+      "keyFiles": [
+        "DEVIN_OPUS_UNDERLAG.md"
+      ]
+    },
+    "examples": {
+      "path": "examples",
+      "purpose": "Example code",
+      "fileCount": 0,
+      "lastAccessed": 1777640017444,
+      "keyFiles": []
+    },
+    "explainability": {
+      "path": "explainability",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1777640017446,
+      "keyFiles": [
+        "xai.py"
+      ]
+    },
+    "export": {
+      "path": "export",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017447,
+      "keyFiles": [
+        "formats.py",
+        "__init__.py"
+      ]
+    },
+    "federated": {
+      "path": "federated",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017449,
+      "keyFiles": [
+        "learning.py",
+        "__init__.py"
+      ]
+    },
+    "graphify-5": {
+      "path": "graphify-5",
+      "purpose": null,
+      "fileCount": 8,
+      "lastAccessed": 1777640017450,
+      "keyFiles": [
+        "AGENTS.md",
+        "ARCHITECTURE.md",
+        "CHANGELOG.md",
+        "LICENSE",
+        "pyproject.toml"
+      ]
+    },
+    "graphify-out": {
+      "path": "graphify-out",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1777640017452,
+      "keyFiles": [
+        "demo-graph.json"
+      ]
+    },
+    "health": {
+      "path": "health",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017453,
+      "keyFiles": [
+        "validators.py",
+        "__init__.py"
+      ]
+    },
+    "inaktuella": {
+      "path": "inaktuella",
+      "purpose": null,
+      "fileCount": 8,
+      "lastAccessed": 1777640017454,
+      "keyFiles": [
+        "arcitechture.txt",
+        "FULL_SYSTEM_ARCHITECTURE_v2.1.txt",
+        "PACKAGE_CONTENTS.md",
+        "project_builder.py",
+        "project_packager.py"
+      ]
+    },
+    "integrations": {
+      "path": "integrations",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1777640017455,
+      "keyFiles": [
+        "__init__.py"
+      ]
+    },
+    "monitoring": {
+      "path": "monitoring",
+      "purpose": null,
+      "fileCount": 3,
+      "lastAccessed": 1777640017456,
+      "keyFiles": [
+        "metrics.py",
+        "observability.py",
+        "__init__.py"
+      ]
+    },
+    "multilingual": {
+      "path": "multilingual",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017457,
+      "keyFiles": [
+        "engine.py",
+        "__init__.py"
+      ]
+    },
+    "orchestration": {
+      "path": "orchestration",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017458,
+      "keyFiles": [
+        "langchain_integration.py",
+        "__init__.py"
+      ]
+    },
+    "plugins": {
+      "path": "plugins",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017459,
+      "keyFiles": [
+        "system.py",
+        "__init__.py"
+      ]
+    },
+    "prompts": {
+      "path": "prompts",
+      "purpose": null,
+      "fileCount": 4,
+      "lastAccessed": 1777640017460,
+      "keyFiles": [
+        "content_writer.md",
+        "writer_guest_post.md",
+        "writer_long_form_essay.md",
+        "writer_product_announcement.md"
+      ]
+    },
+    "sdk": {
+      "path": "sdk",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017461,
+      "keyFiles": [
+        "README.md",
+        "__init__.py"
+      ]
+    },
+    "SiE_Xo": {
+      "path": "SiE_Xo",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1777640017462,
+      "keyFiles": []
+    },
+    "sie_x_graphify": {
+      "path": "sie_x_graphify",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017463,
+      "keyFiles": [
+        "main.py",
+        "__init__.py"
+      ]
+    },
+    "static": {
+      "path": "static",
+      "purpose": "Static files",
+      "fileCount": 1,
+      "lastAccessed": 1777640017465,
+      "keyFiles": [
+        "index.html"
+      ]
+    },
+    "streaming": {
+      "path": "streaming",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017466,
+      "keyFiles": [
+        "pipeline.py",
+        "__init__.py"
+      ]
+    },
+    "systems": {
+      "path": "systems",
+      "purpose": null,
+      "fileCount": 0,
+      "lastAccessed": 1777640017467,
+      "keyFiles": []
+    },
+    "testing": {
+      "path": "testing",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017468,
+      "keyFiles": [
+        "ab_framework.py",
+        "__init__.py"
+      ]
+    },
+    "tests": {
+      "path": "tests",
+      "purpose": "Test files",
+      "fileCount": 4,
+      "lastAccessed": 1777640017470,
+      "keyFiles": [
+        "conftest.py",
+        "test_api.py",
+        "test_engine.py",
+        "test_graph_optimizer.py"
+      ]
+    },
+    "tests copy": {
+      "path": "tests copy",
+      "purpose": null,
+      "fileCount": 8,
+      "lastAccessed": 1777640017471,
+      "keyFiles": [
+        "conftest.py",
+        "test_adapters.py",
+        "test_config.py",
+        "test_contracts.py",
+        "test_pipeline.py"
+      ]
+    },
+    "training": {
+      "path": "training",
+      "purpose": null,
+      "fileCount": 2,
+      "lastAccessed": 1777640017472,
+      "keyFiles": [
+        "active_learning.py",
+        "__init__.py"
+      ]
+    },
+    "transformers": {
+      "path": "transformers",
+      "purpose": null,
+      "fileCount": 4,
+      "lastAccessed": 1777640017474,
+      "keyFiles": [
+        "base.py",
+        "loader.py",
+        "readability_transformer.py",
+        "__init__.py"
+      ]
+    },
+    "__pycache__": {
+      "path": "__pycache__",
+      "purpose": null,
+      "fileCount": 1,
+      "lastAccessed": 1777640017475,
+      "keyFiles": [
+        "__init__.cpython-314.pyc"
+      ]
+    },
+    "graphify-5\\docs": {
+      "path": "graphify-5\\docs",
+      "purpose": "Documentation",
+      "fileCount": 2,
+      "lastAccessed": 1777640017491,
+      "keyFiles": [
+        "logo-icon.svg",
+        "logo-text.svg"
+      ]
+    },
+    "sie_x_graphify\\api": {
+      "path": "sie_x_graphify\\api",
+      "purpose": "API routes",
+      "fileCount": 2,
+      "lastAccessed": 1777640017503,
+      "keyFiles": [
+        "graph_routes.py",
+        "__init__.py"
+      ]
+    }
+  },
+  "hotPaths": [
+    {
+      "path": "",
+      "accessCount": 96,
+      "lastAccessed": 1777644349870,
+      "type": "directory"
+    },
+    {
+      "path": "README.md",
+      "accessCount": 10,
+      "lastAccessed": 1777646002093,
+      "type": "file"
+    },
+    {
+      "path": "pyproject.toml",
+      "accessCount": 9,
+      "lastAccessed": 1777646035324,
+      "type": "file"
+    },
+    {
+      "path": "ARCHITECTURE.md",
+      "accessCount": 8,
+      "lastAccessed": 1777643032070,
+      "type": "file"
+    },
+    {
+      "path": "sie_x_graphify\\api\\graph_routes.py",
+      "accessCount": 7,
+      "lastAccessed": 1777644998257,
+      "type": "file"
+    },
+    {
+      "path": "sie_x_graphify",
+      "accessCount": 6,
+      "lastAccessed": 1777567413152,
+      "type": "directory"
+    },
+    {
+      "path": "sie_x_graphify\\core\\knowledge_graph.py",
+      "accessCount": 6,
+      "lastAccessed": 1777640492514,
+      "type": "file"
+    },
+    {
+      "path": "sie_x_graphify\\main.py",
+      "accessCount": 6,
+      "lastAccessed": 1777643331838,
+      "type": "file"
+    },
+    {
+      "path": "docs\\exec-plans\\active\\progress.md",
+      "accessCount": 5,
+      "lastAccessed": 1777567627834,
+      "type": "file"
+    },
+    {
+      "path": "tests\\test_api.py",
+      "accessCount": 5,
+      "lastAccessed": 1777569756898,
+      "type": "file"
+    },
+    {
+      "path": "sie_x_graphify\\__init__.py",
+      "accessCount": 5,
+      "lastAccessed": 1777645927518,
+      "type": "file"
+    },
+    {
+      "path": "core\\engine.py",
+      "accessCount": 4,
+      "lastAccessed": 1777530463835,
+      "type": "file"
+    },
+    {
+      "path": "tests\\test_engine.py",
+      "accessCount": 4,
+      "lastAccessed": 1777643432152,
+      "type": "file"
+    },
+    {
+      "path": "AGENTS.md",
+      "accessCount": 4,
+      "lastAccessed": 1777645995565,
+      "type": "file"
+    },
+    {
+      "path": "progress.md",
+      "accessCount": 3,
+      "lastAccessed": 1777511724901,
+      "type": "file"
+    },
+    {
+      "path": "__init__.py",
+      "accessCount": 2,
+      "lastAccessed": 1777402899937,
+      "type": "file"
+    },
+    {
+      "path": "task_plan.md",
+      "accessCount": 2,
+      "lastAccessed": 1777511662942,
+      "type": "file"
+    },
+    {
+      "path": "INTEGRATION_INTERFACE.md",
+      "accessCount": 2,
+      "lastAccessed": 1777511666962,
+      "type": "file"
+    },
+    {
+      "path": "DEVIN_HANDOFF.md",
+      "accessCount": 2,
+      "lastAccessed": 1777511671287,
+      "type": "file"
+    },
+    {
+      "path": "KIMI_HANDOFF.md",
+      "accessCount": 2,
+      "lastAccessed": 1777511675546,
+      "type": "file"
+    },
+    {
+      "path": "COMBINED_ARCHITECTURE.md",
+      "accessCount": 2,
+      "lastAccessed": 1777511679271,
+      "type": "file"
+    },
+    {
+      "path": "README_INTEGRATION.md",
+      "accessCount": 2,
+      "lastAccessed": 1777511683608,
+      "type": "file"
+    },
+    {
+      "path": "docs\\design-docs\\index.md",
+      "accessCount": 2,
+      "lastAccessed": 1777522766378,
+      "type": "file"
+    },
+    {
+      "path": "docs\\design-docs\\graph-directory-audit.md",
+      "accessCount": 2,
+      "lastAccessed": 1777530390909,
+      "type": "file"
+    },
+    {
+      "path": "graph\\__init__.py",
+      "accessCount": 2,
+      "lastAccessed": 1777530392478,
+      "type": "file"
+    },
+    {
+      "path": ".harness\\principles.yml",
+      "accessCount": 2,
+      "lastAccessed": 1777567355090,
+      "type": "file"
+    },
+    {
+      "path": ".harness\\enforcement.yml",
+      "accessCount": 2,
+      "lastAccessed": 1777567356151,
+      "type": "file"
+    },
+    {
+      "path": "sie_x_graphify\\core\\graph_optimizer.py",
+      "accessCount": 2,
+      "lastAccessed": 1777567369963,
+      "type": "file"
+    },
+    {
+      "path": "static\\index.html",
+      "accessCount": 2,
+      "lastAccessed": 1777567371525,
+      "type": "file"
+    },
+    {
+      "path": "tests\\conftest.py",
+      "accessCount": 2,
+      "lastAccessed": 1777643416466,
+      "type": "file"
+    },
+    {
+      "path": "graphify-5\\AGENTS.md",
+      "accessCount": 1,
+      "lastAccessed": 1777401996804,
+      "type": "file"
+    },
+    {
+      "path": "requirements.txt",
+      "accessCount": 1,
+      "lastAccessed": 1777402800222,
+      "type": "file"
+    },
+    {
+      "path": "SKILL.md",
+      "accessCount": 1,
+      "lastAccessed": 1777402800380,
+      "type": "file"
+    },
+    {
+      "path": "core\\models.py",
+      "accessCount": 1,
+      "lastAccessed": 1777402902446,
+      "type": "file"
+    },
+    {
+      "path": "runner.py",
+      "accessCount": 1,
+      "lastAccessed": 1777402903911,
+      "type": "file"
+    },
+    {
+      "path": "core\\contracts.py",
+      "accessCount": 1,
+      "lastAccessed": 1777402940297,
+      "type": "file"
+    },
+    {
+      "path": "cli.py",
+      "accessCount": 1,
+      "lastAccessed": 1777402941376,
+      "type": "file"
+    },
+    {
+      "path": ".harness\\config.yml",
+      "accessCount": 1,
+      "lastAccessed": 1777510909607,
+      "type": "file"
+    },
+    {
+      "path": ".harness\\domains.yml",
+      "accessCount": 1,
+      "lastAccessed": 1777510937778,
+      "type": "file"
+    },
+    {
+      "path": "docs\\exec-plans\\active\\task_plan.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511265253,
+      "type": "file"
+    },
+    {
+      "path": "docs\\references\\INTEGRATION_INTERFACE.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511435032,
+      "type": "file"
+    },
+    {
+      "path": "docs\\exec-plans\\completed\\DEVIN_HANDOFF.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511470101,
+      "type": "file"
+    },
+    {
+      "path": "docs\\exec-plans\\completed\\KIMI_HANDOFF.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511497920,
+      "type": "file"
+    },
+    {
+      "path": "docs\\references\\COMBINED_ARCHITECTURE.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511529887,
+      "type": "file"
+    },
+    {
+      "path": "docs\\references\\README_INTEGRATION.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511554737,
+      "type": "file"
+    },
+    {
+      "path": "docs\\exec-plans\\active\\index.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511595260,
+      "type": "file"
+    },
+    {
+      "path": "docs\\exec-plans\\completed\\index.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511599508,
+      "type": "file"
+    },
+    {
+      "path": "docs\\references\\index.md",
+      "accessCount": 1,
+      "lastAccessed": 1777511604278,
+      "type": "file"
+    },
+    {
+      "path": "tests",
+      "accessCount": 1,
+      "lastAccessed": 1777543434040,
+      "type": "directory"
+    },
+    {
+      "path": "sie_x_graphify\\api\\__init__.py",
+      "accessCount": 1,
+      "lastAccessed": 1777543556355,
+      "type": "file"
+    }
+  ],
+  "userDirectives": []
+}

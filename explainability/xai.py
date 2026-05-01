@@ -2,43 +2,42 @@
 Explainable AI features for understanding extraction decisions.
 """
 
-from typing import List, Dict, Any, Optional, Tuple, Set
-import numpy as np
 from dataclasses import dataclass
-import shap
-import lime.lime_text
-from sklearn.pipeline import make_pipeline
-from sklearn.linear_model import LogisticRegression
-import plotly.graph_objects as go
-import plotly.express as px
 from pathlib import Path
+from typing import Any
+
+import lime.lime_text
+import numpy as np
+import plotly.graph_objects as go
 
 
 @dataclass
 class ExplanationComponent:
     """Component of an explanation."""
+
     component_type: str  # 'feature', 'rule', 'example', 'graph'
     description: str
     importance: float
-    evidence: List[Dict[str, Any]]
-    visualization: Optional[Dict[str, Any]] = None
+    evidence: list[dict[str, Any]]
+    visualization: dict[str, Any] | None = None
 
 
 @dataclass
 class KeywordExplanation:
     """Complete explanation for a keyword extraction."""
+
     keyword: str
     score: float
-    explanation_components: List[ExplanationComponent]
+    explanation_components: list[ExplanationComponent]
     confidence: float
-    alternative_keywords: List[Tuple[str, float]]
-    decision_path: List[str]
+    alternative_keywords: list[tuple[str, float]]
+    decision_path: list[str]
 
 
 class ExplainableExtractor:
     """Explainable AI wrapper for SIE-X engine."""
 
-    def __init__(self, engine: 'SemanticIntelligenceEngine'):
+    def __init__(self, engine: "SemanticIntelligenceEngine"):
         self.engine = engine
         self.lime_explainer = None
         self.shap_explainer = None
@@ -48,16 +47,13 @@ class ExplainableExtractor:
         """Initialize explanation frameworks."""
         # LIME text explainer
         self.lime_explainer = lime.lime_text.LimeTextExplainer(
-            class_names=['not_keyword', 'keyword'],
-            feature_selection='auto',
-            split_expression=r'\W+'
+            class_names=["not_keyword", "keyword"],
+            feature_selection="auto",
+            split_expression=r"\W+",
         )
 
     async def explain_extraction(
-            self,
-            text: str,
-            keyword: str,
-            detailed: bool = True
+        self, text: str, keyword: str, detailed: bool = True
     ) -> KeywordExplanation:
         """Explain why a specific keyword was extracted."""
         # Get full extraction results
@@ -117,60 +113,49 @@ class ExplainableExtractor:
             explanation_components=components,
             confidence=target_kw.confidence,
             alternative_keywords=alternatives,
-            decision_path=decision_path
+            decision_path=decision_path,
         )
 
     async def _explain_linguistic_features(
-            self,
-            text: str,
-            keyword: 'Keyword'
+        self, text: str, keyword: "Keyword"
     ) -> ExplanationComponent:
         """Explain linguistic features contributing to extraction."""
         features = []
         importance = 0.0
 
         # Named entity recognition
-        if keyword.type in ['ORG', 'PER', 'LOC']:
-            features.append({
-                'feature': 'Named Entity',
-                'value': keyword.type,
-                'contribution': 0.3
-            })
+        if keyword.type in ["ORG", "PER", "LOC"]:
+            features.append({"feature": "Named Entity", "value": keyword.type, "contribution": 0.3})
             importance += 0.3
 
         # Part of speech
         doc = self.engine.nlp(keyword.text)
         pos_tags = [token.pos_ for token in doc]
 
-        if 'PROPN' in pos_tags:
-            features.append({
-                'feature': 'Proper Noun',
-                'value': True,
-                'contribution': 0.2
-            })
+        if "PROPN" in pos_tags:
+            features.append({"feature": "Proper Noun", "value": True, "contribution": 0.2})
             importance += 0.2
 
         # Term frequency
         term_freq = keyword.count / len(text.split())
-        features.append({
-            'feature': 'Term Frequency',
-            'value': f"{term_freq:.3f}",
-            'contribution': term_freq * 0.5
-        })
+        features.append(
+            {
+                "feature": "Term Frequency",
+                "value": f"{term_freq:.3f}",
+                "contribution": term_freq * 0.5,
+            }
+        )
         importance += term_freq * 0.5
 
         return ExplanationComponent(
-            component_type='linguistic',
-            description='Linguistic features analysis',
+            component_type="linguistic",
+            description="Linguistic features analysis",
             importance=min(importance, 1.0),
-            evidence=features
+            evidence=features,
         )
 
     async def _explain_semantic_importance(
-            self,
-            text: str,
-            keyword: 'Keyword',
-            all_keywords: List['Keyword']
+        self, text: str, keyword: "Keyword", all_keywords: list["Keyword"]
     ) -> ExplanationComponent:
         """Explain semantic importance of keyword."""
         # Get embedding
@@ -179,62 +164,61 @@ class ExplainableExtractor:
 
         # Calculate semantic coherence with document
         doc_embedding = self.engine._generate_embeddings_batch([text])[0]
-        coherence = float(np.dot(keyword.embeddings, doc_embedding) / (
-                np.linalg.norm(keyword.embeddings) * np.linalg.norm(doc_embedding)
-        ))
+        coherence = float(
+            np.dot(keyword.embeddings, doc_embedding)
+            / (np.linalg.norm(keyword.embeddings) * np.linalg.norm(doc_embedding))
+        )
 
         # Find semantic neighbors
         neighbors = []
         for kw in all_keywords[:20]:
             if kw != keyword and kw.embeddings is not None:
-                similarity = float(np.dot(keyword.embeddings, kw.embeddings) / (
-                        np.linalg.norm(keyword.embeddings) * np.linalg.norm(kw.embeddings)
-                ))
+                similarity = float(
+                    np.dot(keyword.embeddings, kw.embeddings)
+                    / (np.linalg.norm(keyword.embeddings) * np.linalg.norm(kw.embeddings))
+                )
                 if similarity > 0.5:
-                    neighbors.append({
-                        'keyword': kw.text,
-                        'similarity': similarity
-                    })
+                    neighbors.append({"keyword": kw.text, "similarity": similarity})
 
         evidence = [
             {
-                'feature': 'Document Coherence',
-                'value': f"{coherence:.3f}",
-                'contribution': coherence * 0.4
+                "feature": "Document Coherence",
+                "value": f"{coherence:.3f}",
+                "contribution": coherence * 0.4,
             },
             {
-                'feature': 'Semantic Neighbors',
-                'value': len(neighbors),
-                'contribution': min(len(neighbors) * 0.1, 0.3)
+                "feature": "Semantic Neighbors",
+                "value": len(neighbors),
+                "contribution": min(len(neighbors) * 0.1, 0.3),
             },
             {
-                'feature': 'Semantic Cluster',
-                'value': keyword.semantic_cluster,
-                'contribution': 0.2 if keyword.semantic_cluster is not None else 0
-            }
+                "feature": "Semantic Cluster",
+                "value": keyword.semantic_cluster,
+                "contribution": 0.2 if keyword.semantic_cluster is not None else 0,
+            },
         ]
 
         # Add top neighbors as evidence
-        for neighbor in sorted(neighbors, key=lambda x: x['similarity'], reverse=True)[:3]:
-            evidence.append({
-                'feature': f"Similar to '{neighbor['keyword']}'",
-                'value': f"{neighbor['similarity']:.3f}",
-                'contribution': neighbor['similarity'] * 0.1
-            })
+        for neighbor in sorted(neighbors, key=lambda x: x["similarity"], reverse=True)[:3]:
+            evidence.append(
+                {
+                    "feature": f"Similar to '{neighbor['keyword']}'",
+                    "value": f"{neighbor['similarity']:.3f}",
+                    "contribution": neighbor["similarity"] * 0.1,
+                }
+            )
 
-        importance = sum(e['contribution'] for e in evidence)
+        importance = sum(e["contribution"] for e in evidence)
 
         return ExplanationComponent(
-            component_type='semantic',
-            description='Semantic importance analysis',
+            component_type="semantic",
+            description="Semantic importance analysis",
             importance=min(importance, 1.0),
-            evidence=evidence
+            evidence=evidence,
         )
 
     async def _explain_graph_centrality(
-            self,
-            keyword: 'Keyword',
-            all_keywords: List['Keyword']
+        self, keyword: "Keyword", all_keywords: list["Keyword"]
     ) -> ExplanationComponent:
         """Explain graph-based importance."""
         # Build semantic graph
@@ -249,11 +233,12 @@ class ExplainableExtractor:
 
         # Add edges based on semantic similarity
         for i, kw1 in enumerate(all_keywords[:30]):
-            for kw2 in all_keywords[i + 1:30]:
+            for kw2 in all_keywords[i + 1 : 30]:
                 if kw1.embeddings is not None and kw2.embeddings is not None:
-                    similarity = float(np.dot(kw1.embeddings, kw2.embeddings) / (
-                            np.linalg.norm(kw1.embeddings) * np.linalg.norm(kw2.embeddings)
-                    ))
+                    similarity = float(
+                        np.dot(kw1.embeddings, kw2.embeddings)
+                        / (np.linalg.norm(kw1.embeddings) * np.linalg.norm(kw2.embeddings))
+                    )
                     if similarity > 0.3:
                         graph.add_edge(kw1.text, kw2.text, weight=similarity)
 
@@ -261,20 +246,22 @@ class ExplainableExtractor:
         centrality_metrics = {}
 
         if keyword.text in graph:
-            centrality_metrics['degree'] = nx.degree_centrality(graph).get(keyword.text, 0)
-            centrality_metrics['betweenness'] = nx.betweenness_centrality(graph).get(keyword.text, 0)
-            centrality_metrics['closeness'] = nx.closeness_centrality(graph).get(keyword.text, 0)
+            centrality_metrics["degree"] = nx.degree_centrality(graph).get(keyword.text, 0)
+            centrality_metrics["betweenness"] = nx.betweenness_centrality(graph).get(
+                keyword.text, 0
+            )
+            centrality_metrics["closeness"] = nx.closeness_centrality(graph).get(keyword.text, 0)
 
             try:
-                centrality_metrics['pagerank'] = nx.pagerank(graph).get(keyword.text, 0)
+                centrality_metrics["pagerank"] = nx.pagerank(graph).get(keyword.text, 0)
             except:
-                centrality_metrics['pagerank'] = 0
+                centrality_metrics["pagerank"] = 0
 
         evidence = [
             {
-                'feature': metric.capitalize() + ' Centrality',
-                'value': f"{value:.3f}",
-                'contribution': value * 0.25
+                "feature": metric.capitalize() + " Centrality",
+                "value": f"{value:.3f}",
+                "contribution": value * 0.25,
             }
             for metric, value in centrality_metrics.items()
         ]
@@ -282,40 +269,39 @@ class ExplainableExtractor:
         # Add graph visualization
         visualization = self._create_graph_visualization(graph, keyword.text)
 
-        importance = sum(e['contribution'] for e in evidence)
+        importance = sum(e["contribution"] for e in evidence)
 
         return ExplanationComponent(
-            component_type='graph',
-            description='Graph-based importance analysis',
+            component_type="graph",
+            description="Graph-based importance analysis",
             importance=min(importance, 1.0),
             evidence=evidence,
-            visualization=visualization
+            visualization=visualization,
         )
 
-    async def _explain_context(
-            self,
-            text: str,
-            keyword: 'Keyword'
-    ) -> ExplanationComponent:
+    async def _explain_context(self, text: str, keyword: "Keyword") -> ExplanationComponent:
         """Explain contextual importance."""
         evidence = []
 
         # Find context windows
-        sentences = text.split('.')
-        keyword_sentences = [
-            sent for sent in sentences
-            if keyword.text.lower() in sent.lower()
-        ]
+        sentences = text.split(".")
+        keyword_sentences = [sent for sent in sentences if keyword.text.lower() in sent.lower()]
 
         # Analyze position
         first_occurrence = text.lower().find(keyword.text.lower())
         position_ratio = first_occurrence / len(text) if first_occurrence >= 0 else 0.5
 
-        evidence.append({
-            'feature': 'Document Position',
-            'value': 'Beginning' if position_ratio < 0.3 else 'Middle' if position_ratio < 0.7 else 'End',
-            'contribution': 0.2 if position_ratio < 0.3 else 0.1
-        })
+        evidence.append(
+            {
+                "feature": "Document Position",
+                "value": "Beginning"
+                if position_ratio < 0.3
+                else "Middle"
+                if position_ratio < 0.7
+                else "End",
+                "contribution": 0.2 if position_ratio < 0.3 else 0.1,
+            }
+        )
 
         # Analyze co-occurring terms
         cooccurring = set()
@@ -325,37 +311,39 @@ class ExplainableExtractor:
                 if word != keyword.text and len(word) > 3:
                     cooccurring.add(word.lower())
 
-        evidence.append({
-            'feature': 'Co-occurring Terms',
-            'value': len(cooccurring),
-            'contribution': min(len(cooccurring) * 0.02, 0.3)
-        })
+        evidence.append(
+            {
+                "feature": "Co-occurring Terms",
+                "value": len(cooccurring),
+                "contribution": min(len(cooccurring) * 0.02, 0.3),
+            }
+        )
 
         # Analyze syntactic role
         for sent in keyword_sentences[:1]:  # Just first occurrence
             doc = self.engine.nlp(sent)
             for token in doc:
                 if token.text == keyword.text:
-                    evidence.append({
-                        'feature': 'Syntactic Role',
-                        'value': token.dep_,
-                        'contribution': 0.3 if token.dep_ in ['nsubj', 'ROOT'] else 0.1
-                    })
+                    evidence.append(
+                        {
+                            "feature": "Syntactic Role",
+                            "value": token.dep_,
+                            "contribution": 0.3 if token.dep_ in ["nsubj", "ROOT"] else 0.1,
+                        }
+                    )
                     break
 
-        importance = sum(e['contribution'] for e in evidence)
+        importance = sum(e["contribution"] for e in evidence)
 
         return ExplanationComponent(
-            component_type='context',
-            description='Contextual analysis',
+            component_type="context",
+            description="Contextual analysis",
             importance=min(importance, 1.0),
-            evidence=evidence
+            evidence=evidence,
         )
 
     async def _generate_lime_explanation(
-            self,
-            text: str,
-            keyword: 'Keyword'
+        self, text: str, keyword: "Keyword"
     ) -> ExplanationComponent:
         """Generate LIME explanation."""
 
@@ -376,10 +364,7 @@ class ExplainableExtractor:
 
         # Generate explanation
         exp = self.lime_explainer.explain_instance(
-            text,
-            keyword_predictor,
-            num_features=10,
-            num_samples=100
+            text, keyword_predictor, num_features=10, num_samples=100
         )
 
         # Extract feature importance
@@ -387,27 +372,23 @@ class ExplainableExtractor:
 
         evidence = [
             {
-                'feature': f"Word: '{feature}'",
-                'value': f"{weight:.3f}",
-                'contribution': abs(weight) * 0.1
+                "feature": f"Word: '{feature}'",
+                "value": f"{weight:.3f}",
+                "contribution": abs(weight) * 0.1,
             }
             for feature, weight in features[:5]
         ]
 
-        importance = sum(e['contribution'] for e in evidence)
+        importance = sum(e["contribution"] for e in evidence)
 
         return ExplanationComponent(
-            component_type='lime',
-            description='LIME feature importance',
+            component_type="lime",
+            description="LIME feature importance",
             importance=min(importance, 1.0),
-            evidence=evidence
+            evidence=evidence,
         )
 
-    async def _explain_counterfactuals(
-            self,
-            text: str,
-            keyword: 'Keyword'
-    ) -> ExplanationComponent:
+    async def _explain_counterfactuals(self, text: str, keyword: "Keyword") -> ExplanationComponent:
         """Explain using counterfactual analysis."""
         evidence = []
 
@@ -426,22 +407,21 @@ class ExplainableExtractor:
                 if new_kw:
                     score_change = (new_kw.score - orig_kw.score) / orig_kw.score
                     if abs(score_change) > 0.1:
-                        affected_keywords.append({
-                            'keyword': orig_kw.text,
-                            'change': score_change
-                        })
+                        affected_keywords.append({"keyword": orig_kw.text, "change": score_change})
 
-        evidence.append({
-            'feature': 'Keywords Affected by Removal',
-            'value': len(affected_keywords),
-            'contribution': min(len(affected_keywords) * 0.15, 0.5)
-        })
+        evidence.append(
+            {
+                "feature": "Keywords Affected by Removal",
+                "value": len(affected_keywords),
+                "contribution": min(len(affected_keywords) * 0.15, 0.5),
+            }
+        )
 
         # Test 2: Change context
         alternative_contexts = [
             text.replace(keyword.text, f"the {keyword.text}"),
             text.replace(keyword.text, f"{keyword.text} system"),
-            text.replace(keyword.text, f"important {keyword.text}")
+            text.replace(keyword.text, f"important {keyword.text}"),
         ]
 
         score_changes = []
@@ -454,26 +434,26 @@ class ExplainableExtractor:
 
         avg_change = np.mean(score_changes) if score_changes else 0
 
-        evidence.append({
-            'feature': 'Sensitivity to Context',
-            'value': f"{abs(avg_change):.3f}",
-            'contribution': abs(avg_change)
-        })
+        evidence.append(
+            {
+                "feature": "Sensitivity to Context",
+                "value": f"{abs(avg_change):.3f}",
+                "contribution": abs(avg_change),
+            }
+        )
 
-        importance = sum(e['contribution'] for e in evidence)
+        importance = sum(e["contribution"] for e in evidence)
 
         return ExplanationComponent(
-            component_type='counterfactual',
-            description='Counterfactual analysis',
+            component_type="counterfactual",
+            description="Counterfactual analysis",
             importance=min(importance, 1.0),
-            evidence=evidence
+            evidence=evidence,
         )
 
     def _trace_decision_path(
-            self,
-            keyword: 'Keyword',
-            components: List[ExplanationComponent]
-    ) -> List[str]:
+        self, keyword: "Keyword", components: list[ExplanationComponent]
+    ) -> list[str]:
         """Trace the decision path for keyword extraction."""
         path = []
 
@@ -482,33 +462,35 @@ class ExplainableExtractor:
 
         for comp in sorted_components:
             if comp.importance > 0.2:
-                if comp.component_type == 'linguistic':
+                if comp.component_type == "linguistic":
                     path.append(f"Identified as {keyword.type} (linguistic analysis)")
-                elif comp.component_type == 'semantic':
+                elif comp.component_type == "semantic":
                     path.append(f"High semantic relevance (score: {comp.importance:.2f})")
-                elif comp.component_type == 'graph':
-                    path.append(f"Central in semantic network (graph analysis)")
-                elif comp.component_type == 'context':
-                    path.append(f"Important contextual position")
+                elif comp.component_type == "graph":
+                    path.append("Central in semantic network (graph analysis)")
+                elif comp.component_type == "context":
+                    path.append("Important contextual position")
 
         path.append(f"Final score calculation: {keyword.score:.3f}")
         path.append(
-            f"Ranked #{[kw.text for kw in self.engine.extract(keyword.text)].index(keyword.text) + 1} among candidates")
+            f"Ranked #{[kw.text for kw in self.engine.extract(keyword.text)].index(keyword.text) + 1} among candidates"
+        )
 
         return path
 
-    def _is_similar(self, kw1: 'Keyword', kw2: 'Keyword') -> bool:
+    def _is_similar(self, kw1: "Keyword", kw2: "Keyword") -> bool:
         """Check if two keywords are similar."""
         if kw1.embeddings is None or kw2.embeddings is None:
             return False
 
-        similarity = float(np.dot(kw1.embeddings, kw2.embeddings) / (
-                np.linalg.norm(kw1.embeddings) * np.linalg.norm(kw2.embeddings)
-        ))
+        similarity = float(
+            np.dot(kw1.embeddings, kw2.embeddings)
+            / (np.linalg.norm(kw1.embeddings) * np.linalg.norm(kw2.embeddings))
+        )
 
         return similarity > 0.6
 
-    def _create_graph_visualization(self, graph, highlight_node: str) -> Dict[str, Any]:
+    def _create_graph_visualization(self, graph, highlight_node: str) -> dict[str, Any]:
         """Create graph visualization data."""
         import networkx as nx
 
@@ -520,32 +502,25 @@ class ExplainableExtractor:
         for edge in graph.edges(data=True):
             x0, y0 = pos[edge[0]]
             x1, y1 = pos[edge[1]]
-            edge_trace.append({
-                'x': [x0, x1, None],
-                'y': [y0, y1, None],
-                'weight': edge[2].get('weight', 0.5)
-            })
+            edge_trace.append(
+                {"x": [x0, x1, None], "y": [y0, y1, None], "weight": edge[2].get("weight", 0.5)}
+            )
 
         # Create node trace
-        node_trace = {
-            'x': [],
-            'y': [],
-            'text': [],
-            'color': []
-        }
+        node_trace = {"x": [], "y": [], "text": [], "color": []}
 
         for node in graph.nodes():
             x, y = pos[node]
-            node_trace['x'].append(x)
-            node_trace['y'].append(y)
-            node_trace['text'].append(node)
-            node_trace['color'].append('red' if node == highlight_node else 'blue')
+            node_trace["x"].append(x)
+            node_trace["y"].append(y)
+            node_trace["text"].append(node)
+            node_trace["color"].append("red" if node == highlight_node else "blue")
 
         return {
-            'type': 'network_graph',
-            'edges': edge_trace,
-            'nodes': node_trace,
-            'highlighted': highlight_node
+            "type": "network_graph",
+            "edges": edge_trace,
+            "nodes": node_trace,
+            "highlighted": highlight_node,
         }
 
 
@@ -560,14 +535,18 @@ class ExplanationVisualizer:
         fig = go.Figure()
 
         # Add bars for each component
-        fig.add_trace(go.Bar(
-            x=[comp.importance for comp in components],
-            y=[comp.description for comp in components],
-            orientation='h',
-            marker_color=['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b'][:len(components)],
-            text=[f"{comp.importance:.2f}" for comp in components],
-            textposition='auto'
-        ))
+        fig.add_trace(
+            go.Bar(
+                x=[comp.importance for comp in components],
+                y=[comp.description for comp in components],
+                orientation="h",
+                marker_color=["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b"][
+                    : len(components)
+                ],
+                text=[f"{comp.importance:.2f}" for comp in components],
+                textposition="auto",
+            )
+        )
 
         fig.update_layout(
             title=f"Explanation Components for '{explanation.keyword}'",
@@ -575,7 +554,7 @@ class ExplanationVisualizer:
             yaxis_title="Component",
             showlegend=False,
             height=400,
-            margin=dict(l=150)
+            margin=dict(l=150),
         )
 
         return fig
@@ -585,7 +564,7 @@ class ExplanationVisualizer:
         """Create sunburst chart of evidence."""
         # Prepare hierarchical data
         labels = [explanation.keyword]
-        parents = ['']
+        parents = [""]
         values = [explanation.score]
 
         for comp in explanation.explanation_components:
@@ -594,21 +573,15 @@ class ExplanationVisualizer:
             values.append(comp.importance)
 
             for evidence in comp.evidence[:3]:  # Top 3 evidence items
-                labels.append(evidence['feature'])
+                labels.append(evidence["feature"])
                 parents.append(comp.description)
-                values.append(evidence['contribution'])
+                values.append(evidence["contribution"])
 
-        fig = go.Figure(go.Sunburst(
-            labels=labels,
-            parents=parents,
-            values=values,
-            branchvalues="total"
-        ))
-
-        fig.update_layout(
-            title=f"Evidence Hierarchy for '{explanation.keyword}'",
-            height=600
+        fig = go.Figure(
+            go.Sunburst(labels=labels, parents=parents, values=values, branchvalues="total")
         )
+
+        fig.update_layout(title=f"Evidence Hierarchy for '{explanation.keyword}'", height=600)
 
         return fig
 
@@ -620,15 +593,17 @@ class ExplanationVisualizer:
         # Create nodes for each decision step
         y_positions = list(range(len(explanation.decision_path)))
 
-        fig.add_trace(go.Scatter(
-            x=[0.5] * len(explanation.decision_path),
-            y=y_positions,
-            mode='markers+text',
-            marker=dict(size=20, color='lightblue'),
-            text=explanation.decision_path,
-            textposition="middle right",
-            textfont=dict(size=10)
-        ))
+        fig.add_trace(
+            go.Scatter(
+                x=[0.5] * len(explanation.decision_path),
+                y=y_positions,
+                mode="markers+text",
+                marker=dict(size=20, color="lightblue"),
+                text=explanation.decision_path,
+                textposition="middle right",
+                textfont=dict(size=10),
+            )
+        )
 
         # Add arrows between steps
         for i in range(len(y_positions) - 1):
@@ -644,7 +619,7 @@ class ExplanationVisualizer:
                 arrowhead=2,
                 arrowsize=1,
                 arrowwidth=2,
-                arrowcolor="gray"
+                arrowcolor="gray",
             )
 
         fig.update_layout(
@@ -652,33 +627,28 @@ class ExplanationVisualizer:
             showlegend=False,
             xaxis=dict(visible=False),
             yaxis=dict(visible=False),
-            height=400
+            height=400,
         )
 
         return fig
 
     @staticmethod
-    def create_explanation_report(
-            explanation: KeywordExplanation,
-            output_path: Path
-    ):
+    def create_explanation_report(explanation: KeywordExplanation, output_path: Path):
         """Create comprehensive HTML report."""
         import plotly.graph_objects as go
         from plotly.subplots import make_subplots
 
         # Create subplots
         fig = make_subplots(
-            rows=2, cols=2,
+            rows=2,
+            cols=2,
             subplot_titles=(
-                'Component Importance',
-                'Evidence Distribution',
-                'Alternative Keywords',
-                'Decision Path'
+                "Component Importance",
+                "Evidence Distribution",
+                "Alternative Keywords",
+                "Decision Path",
             ),
-            specs=[
-                [{'type': 'bar'}, {'type': 'pie'}],
-                [{'type': 'scatter'}, {'type': 'table'}]
-            ]
+            specs=[[{"type": "bar"}, {"type": "pie"}], [{"type": "scatter"}, {"type": "table"}]],
         )
 
         # Component importance
@@ -687,26 +657,28 @@ class ExplanationVisualizer:
             go.Bar(
                 x=[comp.importance for comp in components],
                 y=[comp.description for comp in components],
-                orientation='h',
-                showlegend=False
+                orientation="h",
+                showlegend=False,
             ),
-            row=1, col=1
+            row=1,
+            col=1,
         )
 
         # Evidence distribution
         evidence_counts = {}
         for comp in components:
             for evidence in comp.evidence:
-                feature_type = evidence['feature'].split(':')[0]
+                feature_type = evidence["feature"].split(":")[0]
                 evidence_counts[feature_type] = evidence_counts.get(feature_type, 0) + 1
 
         fig.add_trace(
             go.Pie(
                 labels=list(evidence_counts.keys()),
                 values=list(evidence_counts.values()),
-                showlegend=True
+                showlegend=True,
             ),
-            row=1, col=2
+            row=1,
+            col=2,
         )
 
         # Alternative keywords
@@ -716,24 +688,28 @@ class ExplanationVisualizer:
                 go.Scatter(
                     x=[score for _, score in alts],
                     y=[kw for kw, _ in alts],
-                    mode='markers+text',
+                    mode="markers+text",
                     text=[f"{score:.3f}" for _, score in alts],
                     textposition="middle right",
-                    showlegend=False
+                    showlegend=False,
                 ),
-                row=2, col=1
+                row=2,
+                col=1,
             )
 
         # Decision path table
         fig.add_trace(
             go.Table(
-                header=dict(values=['Step', 'Decision']),
-                cells=dict(values=[
-                    list(range(1, len(explanation.decision_path) + 1)),
-                    explanation.decision_path
-                ])
+                header=dict(values=["Step", "Decision"]),
+                cells=dict(
+                    values=[
+                        list(range(1, len(explanation.decision_path) + 1)),
+                        explanation.decision_path,
+                    ]
+                ),
             ),
-            row=2, col=2
+            row=2,
+            col=2,
         )
 
         fig.update_layout(height=800, title_text=f"Explanation Report: '{explanation.keyword}'")

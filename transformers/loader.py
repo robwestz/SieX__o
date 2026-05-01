@@ -32,10 +32,10 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from typing import Dict, List, Optional, Type, TYPE_CHECKING
+from typing import TYPE_CHECKING
 
-from sie_x.transformers.base import BaseTransformer
 from sie_x.core.models import Keyword
+from sie_x.transformers.base import BaseTransformer
 
 if TYPE_CHECKING:
     from sie_x.core.engine import SemanticIntelligenceEngine
@@ -47,6 +47,7 @@ logger = logging.getLogger(__name__)
 # Identity transformer — safe empty-behaviour sentinel
 # ---------------------------------------------------------------------------
 
+
 class IdentityTransformer(BaseTransformer):
     """
     Pass-through transformer used when no real transformer is registered.
@@ -57,13 +58,14 @@ class IdentityTransformer(BaseTransformer):
     def get_domain(self) -> str:
         return "identity"
 
-    def transform_extraction(self, keywords: List[Keyword]) -> List[Keyword]:
+    def transform_extraction(self, keywords: list[Keyword]) -> list[Keyword]:
         return keywords
 
 
 # ---------------------------------------------------------------------------
 # HybridTransformer — composed result of multiple transformers
 # ---------------------------------------------------------------------------
+
 
 class HybridTransformer(BaseTransformer):
     """
@@ -72,7 +74,7 @@ class HybridTransformer(BaseTransformer):
     If the list of member transformers is empty, behaves like IdentityTransformer.
     """
 
-    def __init__(self, transformers: List[BaseTransformer]) -> None:
+    def __init__(self, transformers: list[BaseTransformer]) -> None:
         super().__init__()
         self._transformers = transformers
 
@@ -82,7 +84,7 @@ class HybridTransformer(BaseTransformer):
         domains = "+".join(t.get_domain() for t in self._transformers)
         return f"hybrid:{domains}"
 
-    def transform_extraction(self, keywords: List[Keyword]) -> List[Keyword]:
+    def transform_extraction(self, keywords: list[Keyword]) -> list[Keyword]:
         """Apply each member transformer in registration order."""
         result = keywords
         for transformer in self._transformers:
@@ -97,21 +99,22 @@ class HybridTransformer(BaseTransformer):
                 )
         return result
 
-    def get_explanation_hooks(self) -> Dict[str, object]:
+    def get_explanation_hooks(self) -> dict[str, object]:
         """Merge hooks from all member transformers. Later entries win on collision."""
-        merged: Dict[str, object] = {}
+        merged: dict[str, object] = {}
         for t in self._transformers:
             merged.update(t.get_explanation_hooks())
         return merged
 
     @property
-    def members(self) -> List[BaseTransformer]:
+    def members(self) -> list[BaseTransformer]:
         return list(self._transformers)
 
 
 # ---------------------------------------------------------------------------
 # TransformerLoader
 # ---------------------------------------------------------------------------
+
 
 class TransformerLoader:
     """
@@ -135,14 +138,14 @@ class TransformerLoader:
     active_domains()            — domains loaded in this session
     """
 
-    _registry: Dict[str, Type[BaseTransformer]] = {}
+    _registry: dict[str, type[BaseTransformer]] = {}
 
     # ------------------------------------------------------------------
     # Class-level registry management
     # ------------------------------------------------------------------
 
     @classmethod
-    def register(cls, domain: str, transformer_cls: Type[BaseTransformer]) -> None:
+    def register(cls, domain: str, transformer_cls: type[BaseTransformer]) -> None:
         """
         Register a transformer class under a domain name.
 
@@ -173,7 +176,7 @@ class TransformerLoader:
         cls._registry.pop(domain, None)
 
     @classmethod
-    def list_registered(cls) -> List[str]:
+    def list_registered(cls) -> list[str]:
         """Return sorted list of registered domain names."""
         return sorted(cls._registry.keys())
 
@@ -181,14 +184,14 @@ class TransformerLoader:
     # Instance lifecycle
     # ------------------------------------------------------------------
 
-    def __init__(self, engine: "SemanticIntelligenceEngine") -> None:
+    def __init__(self, engine: SemanticIntelligenceEngine) -> None:
         """
         Args:
             engine: The SemanticIntelligenceEngine instance that loaded
                     transformers will be injected into.
         """
         self.engine = engine
-        self._active: List[Dict] = []
+        self._active: list[dict] = []
 
     # ------------------------------------------------------------------
     # Instance methods
@@ -237,16 +240,18 @@ class TransformerLoader:
 
         transformer.inject(self.engine)
 
-        self._active.append({
-            "domain": domain,
-            "instance": transformer,
-            "loaded_at": datetime.now(),
-        })
+        self._active.append(
+            {
+                "domain": domain,
+                "instance": transformer,
+                "loaded_at": datetime.now(),
+            }
+        )
 
         logger.info("Loaded transformer: domain=%r class=%r", domain, type(transformer).__name__)
         return transformer
 
-    def create_hybrid_system(self, domains: List[str]) -> HybridTransformer:
+    def create_hybrid_system(self, domains: list[str]) -> HybridTransformer:
         """
         Load and compose multiple transformers into a single HybridTransformer.
 
@@ -267,7 +272,7 @@ class TransformerLoader:
             )
             return HybridTransformer([])
 
-        loaded: List[BaseTransformer] = []
+        loaded: list[BaseTransformer] = []
         for domain in domains:
             transformer = self.load(domain)
             loaded.append(transformer)
@@ -281,6 +286,6 @@ class TransformerLoader:
         )
         return hybrid
 
-    def active_domains(self) -> List[str]:
+    def active_domains(self) -> list[str]:
         """Return domain names of all transformers loaded in this session."""
         return [entry["domain"] for entry in self._active]

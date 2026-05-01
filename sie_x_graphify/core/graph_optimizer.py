@@ -1,4 +1,5 @@
 """Migrated from root graph/ on 2026-04-30. See ARCHITECTURE.md conflict #4."""
+
 from typing import Any
 
 

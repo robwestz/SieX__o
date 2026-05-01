@@ -7,6 +7,7 @@ System of record: graph.json on disk. Round-trip is:
 Deferred to later commits: semantic embeddings, FAISS, Kafka, OIDC, transformers.
 See INTEGRATION_INTERFACE.md §7 for the full slice contract.
 """
+
 from __future__ import annotations
 
 import json
@@ -83,7 +84,7 @@ class KnowledgeGraphEngine:
         scored = _score_nodes(G, terms)
         if not scored:
             return []
-        seeds = [nid for _, nid in scored[: max_results]]
+        seeds = [nid for _, nid in scored[:max_results]]
         _visited, _edges = _bfs(G, seeds, max_depth)
         seed_score = {nid: s for s, nid in scored}
         hits: list[dict[str, Any]] = []

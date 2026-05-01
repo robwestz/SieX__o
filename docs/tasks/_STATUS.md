@@ -25,12 +25,12 @@ The orchestrator (Opus) updates this file after each evaluation round. Each row 
 | T19 | UI: drag-and-drop file upload | pending | - | 2026-05-01 | |
 | T20 | UI: graph visualization (cytoscape.js inline) | pending | - | 2026-05-01 | |
 | T21 | UI: reset/clear-graph button | pending | - | 2026-05-01 | |
-| T22 | Plugin API: post-process query results | pending | - | 2026-05-01 | |
+| T22 | Plugin API: post-process query results | done | 3 | 2026-05-01 | r3 final PASS, 23 tests, plugin example + thread-safety docs |
 | T23 | Example plugin: summarize top-N hits | pending | - | 2026-05-01 | |
-| T24 | Dockerfile + docker-compose.yml | pending | - | 2026-05-01 | |
-| T25 | Pre-commit hooks (ruff format + check) | pending | - | 2026-05-01 | |
-| T26 | CONTRIBUTING.md + CODE_OF_CONDUCT.md | pending | - | 2026-05-01 | |
-| T27 | CHANGELOG.md (Keep-a-Changelog format) | pending | - | 2026-05-01 | |
+| T24 | Dockerfile + docker-compose.yml | done | 3 | 2026-05-01 | r3 final PASS, 27 tests, layer-cache fix + log driver |
+| T25 | Pre-commit hooks (ruff format + check) | done | 2 | 2026-05-01 | r2 final PASS, 16 tests, 10 hooks, CI parity |
+| T26 | CONTRIBUTING.md + CODE_OF_CONDUCT.md | done | 3 | 2026-05-01 | r3 final PASS, 9 tests, agent task-spec process documented |
+| T27 | CHANGELOG.md (Keep-a-Changelog format) | done | 3 | 2026-05-01 | r3 final PASS, 13/13 tests, all 6 KaC subsections |
 | T28 | Release script (git tag + dist build) | pending | - | 2026-05-01 | |
 | T29 | Live uvicorn E2E test (real server, real curl) | pending | - | 2026-05-01 | |
 | T30 | Property-based tests + benchmarks for engine | pending | - | 2026-05-01 | |

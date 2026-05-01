@@ -3,19 +3,20 @@ SIE-X Python SDK
 Enterprise-grade SDK for Semantic Intelligence Engine X
 """
 
-from typing import List, Dict, Any, Optional, Union, AsyncIterator
 import asyncio
+import hashlib
+import json
+import logging
+from collections.abc import AsyncIterator
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Any
+
+import backoff
 import httpx
 import websockets
-import json
-from dataclasses import dataclass, asdict
-from enum import Enum
-import logging
-import backoff
-from datetime import datetime, timedelta
-import jwt
-import hashlib
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -36,23 +37,25 @@ class OutputFormat(Enum):
 @dataclass
 class Keyword:
     """Keyword extraction result."""
+
     text: str
     score: float
     type: str
     count: int
-    related_terms: List[str]
+    related_terms: list[str]
     confidence: float
-    semantic_cluster: Optional[int] = None
+    semantic_cluster: int | None = None
 
 
 @dataclass
 class ExtractionOptions:
     """Extraction configuration options."""
+
     top_k: int = 10
     mode: ExtractionMode = ExtractionMode.BALANCED
     enable_clustering: bool = True
     min_confidence: float = 0.3
-    language: Optional[str] = None
+    language: str | None = None
     output_format: OutputFormat = OutputFormat.OBJECT
 
 
@@ -60,11 +63,11 @@ class SIEXAuth:
     """Authentication handler for SIE-X API."""
 
     def __init__(
-            self,
-            api_key: Optional[str] = None,
-            jwt_token: Optional[str] = None,
-            oauth_client_id: Optional[str] = None,
-            oauth_client_secret: Optional[str] = None
+        self,
+        api_key: str | None = None,
+        jwt_token: str | None = None,
+        oauth_client_id: str | None = None,
+        oauth_client_secret: str | None = None,
     ):
         self.api_key = api_key
         self.jwt_token = jwt_token
@@ -72,7 +75,7 @@ class SIEXAuth:
         self.oauth_client_secret = oauth_client_secret
         self._token_expiry = None
 
-    async def get_headers(self) -> Dict[str, str]:
+    async def get_headers(self) -> dict[str, str]:
         """Get authentication headers."""
         if self.api_key:
             return {"Authorization": f"ApiKey {self.api_key}"}
@@ -101,39 +104,39 @@ class SIEXAuth:
 
 class SIEXClient:
     """
-    Main client for interacting with SIE-X API.
+        Main client for interacting with SIE-X API.
 
-    Example:
-```python
-        from sie_x import SIEXClient, ExtractionOptions
+        Example:
+    ```python
+            from sie_x import SIEXClient, ExtractionOptions
 
-        # Initialize client
-        client = SIEXClient(api_key="your-api-key")
+            # Initialize client
+            client = SIEXClient(api_key="your-api-key")
 
-        # Extract keywords
-        keywords = await client.extract(
-            "Your text here",
-            options=ExtractionOptions(top_k=20, mode=ExtractionMode.ADVANCED)
-        )
+            # Extract keywords
+            keywords = await client.extract(
+                "Your text here",
+                options=ExtractionOptions(top_k=20, mode=ExtractionMode.ADVANCED)
+            )
 
-        # Batch processing
-        results = await client.extract_batch(
-            ["doc1", "doc2", "doc3"],
-            options=ExtractionOptions()
-        )
-```
+            # Batch processing
+            results = await client.extract_batch(
+                ["doc1", "doc2", "doc3"],
+                options=ExtractionOptions()
+            )
+    ```
     """
 
     def __init__(
-            self,
-            base_url: str = "https://api.sie-x.com",
-            auth: Optional[SIEXAuth] = None,
-            api_key: Optional[str] = None,
-            timeout: float = 30.0,
-            max_retries: int = 3,
-            enable_caching: bool = True
+        self,
+        base_url: str = "https://api.sie-x.com",
+        auth: SIEXAuth | None = None,
+        api_key: str | None = None,
+        timeout: float = 30.0,
+        max_retries: int = 3,
+        enable_caching: bool = True,
     ):
-        self.base_url = base_url.rstrip('/')
+        self.base_url = base_url.rstrip("/")
         self.auth = auth or SIEXAuth(api_key=api_key)
         self.timeout = timeout
         self.max_retries = max_retries
@@ -151,24 +154,15 @@ class SIEXClient:
         if self._session:
             await self._session.aclose()
 
-    @backoff.on_exception(
-        backoff.expo,
-        (httpx.HTTPError, httpx.TimeoutException),
-        max_tries=3
-    )
-    async def _request(
-            self,
-            method: str,
-            endpoint: str,
-            **kwargs
-    ) -> httpx.Response:
+    @backoff.on_exception(backoff.expo, (httpx.HTTPError, httpx.TimeoutException), max_tries=3)
+    async def _request(self, method: str, endpoint: str, **kwargs) -> httpx.Response:
         """Make HTTP request with retry logic."""
         if not self._session:
             self._session = httpx.AsyncClient(timeout=self.timeout)
 
         headers = await self.auth.get_headers()
-        headers.update(kwargs.get('headers', {}))
-        kwargs['headers'] = headers
+        headers.update(kwargs.get("headers", {}))
+        kwargs["headers"] = headers
 
         url = f"{self.base_url}{endpoint}"
         response = await self._session.request(method, url, **kwargs)
@@ -177,10 +171,8 @@ class SIEXClient:
         return response
 
     async def extract(
-            self,
-            text: Union[str, List[str]],
-            options: Optional[ExtractionOptions] = None
-    ) -> Union[List[Keyword], List[str], Dict[str, Any]]:
+        self, text: str | list[str], options: ExtractionOptions | None = None
+    ) -> list[Keyword] | list[str] | dict[str, Any]:
         """
         Extract keywords from text(s).
 
@@ -206,26 +198,20 @@ class SIEXClient:
             "top_k": options.top_k,
             "mode": options.mode.value,
             "enable_clustering": options.enable_clustering,
-            "min_confidence": options.min_confidence
+            "min_confidence": options.min_confidence,
         }
 
         if options.language:
             payload["language"] = options.language
 
         # Make request
-        response = await self._request(
-            "POST",
-            "/extract",
-            json=payload
-        )
+        response = await self._request("POST", "/extract", json=payload)
 
         result = response.json()
 
         # Parse response based on format
         if options.output_format == OutputFormat.OBJECT:
-            keywords = [
-                Keyword(**kw) for kw in result["keywords"]
-            ]
+            keywords = [Keyword(**kw) for kw in result["keywords"]]
             parsed_result = keywords
         elif options.output_format == OutputFormat.STRING:
             parsed_result = [kw["text"] for kw in result["keywords"]]
@@ -239,11 +225,8 @@ class SIEXClient:
         return parsed_result
 
     async def extract_batch(
-            self,
-            documents: List[str],
-            options: Optional[ExtractionOptions] = None,
-            batch_size: int = 50
-    ) -> List[List[Keyword]]:
+        self, documents: list[str], options: ExtractionOptions | None = None, batch_size: int = 50
+    ) -> list[list[Keyword]]:
         """
         Process multiple documents in batch.
 
@@ -258,17 +241,15 @@ class SIEXClient:
         results = []
 
         for i in range(0, len(documents), batch_size):
-            batch = documents[i:i + batch_size]
+            batch = documents[i : i + batch_size]
             batch_results = await self.extract(batch, options)
             results.extend(batch_results)
 
         return results
 
     async def extract_stream(
-            self,
-            text: str,
-            options: Optional[ExtractionOptions] = None
-    ) -> AsyncIterator[Dict[str, Any]]:
+        self, text: str, options: ExtractionOptions | None = None
+    ) -> AsyncIterator[dict[str, Any]]:
         """
         Stream extraction results as they're processed.
 
@@ -286,11 +267,11 @@ class SIEXClient:
 
         async with websockets.connect(ws_url, extra_headers=headers) as websocket:
             # Send extraction request
-            await websocket.send(json.dumps({
-                "type": "extract",
-                "text": text,
-                "options": asdict(options) if options else {}
-            }))
+            await websocket.send(
+                json.dumps(
+                    {"type": "extract", "text": text, "options": asdict(options) if options else {}}
+                )
+            )
 
             # Receive results
             async for message in websocket:
@@ -300,11 +281,8 @@ class SIEXClient:
                 yield data
 
     async def analyze_multiple(
-            self,
-            documents: List[str],
-            top_k_common: int = 10,
-            top_k_distinctive: int = 5
-    ) -> Dict[str, Any]:
+        self, documents: list[str], top_k_common: int = 10, top_k_distinctive: int = 5
+    ) -> dict[str, Any]:
         """
         Analyze relationships across multiple documents.
 
@@ -321,21 +299,18 @@ class SIEXClient:
             "/analyze/multi",
             json={
                 "documents": documents,
-                "options": {
-                    "top_k_common": top_k_common,
-                    "top_k_distinctive": top_k_distinctive
-                }
-            }
+                "options": {"top_k_common": top_k_common, "top_k_distinctive": top_k_distinctive},
+            },
         )
 
         return response.json()
 
-    async def get_models(self) -> List[Dict[str, Any]]:
+    async def get_models(self) -> list[dict[str, Any]]:
         """Get available models and their capabilities."""
         response = await self._request("GET", "/models")
         return response.json()
 
-    async def health_check(self) -> Dict[str, Any]:
+    async def health_check(self) -> dict[str, Any]:
         """Check API health status."""
         response = await self._request("GET", "/health")
         return response.json()
@@ -348,26 +323,23 @@ class SIEXClient:
 
 class SIEXBatchProcessor:
     """
-    High-performance batch processor for large-scale extraction.
+        High-performance batch processor for large-scale extraction.
 
-    Example:
-```python
-        processor = SIEXBatchProcessor(client, concurrency=10)
+        Example:
+    ```python
+            processor = SIEXBatchProcessor(client, concurrency=10)
 
-        # Process files
-        results = await processor.process_files(
-            Path("documents/"),
-            pattern="*.txt",
-            options=ExtractionOptions()
-        )
-```
+            # Process files
+            results = await processor.process_files(
+                Path("documents/"),
+                pattern="*.txt",
+                options=ExtractionOptions()
+            )
+    ```
     """
 
     def __init__(
-            self,
-            client: SIEXClient,
-            concurrency: int = 5,
-            progress_callback: Optional[callable] = None
+        self, client: SIEXClient, concurrency: int = 5, progress_callback: callable | None = None
     ):
         self.client = client
         self.concurrency = concurrency
@@ -375,11 +347,8 @@ class SIEXBatchProcessor:
         self._semaphore = asyncio.Semaphore(concurrency)
 
     async def process_files(
-            self,
-            directory: Path,
-            pattern: str = "*",
-            options: Optional[ExtractionOptions] = None
-    ) -> Dict[str, List[Keyword]]:
+        self, directory: Path, pattern: str = "*", options: ExtractionOptions | None = None
+    ) -> dict[str, list[Keyword]]:
         """Process all files in directory matching pattern."""
         files = list(directory.glob(pattern))
         results = {}
@@ -387,7 +356,7 @@ class SIEXBatchProcessor:
         async def process_file(file_path: Path):
             async with self._semaphore:
                 try:
-                    text = file_path.read_text(encoding='utf-8')
+                    text = file_path.read_text(encoding="utf-8")
                     keywords = await self.client.extract(text, options)
                     results[str(file_path)] = keywords
 
@@ -405,11 +374,7 @@ class SIEXBatchProcessor:
 
 
 # Convenience functions
-async def extract_keywords(
-        text: str,
-        api_key: str,
-        **kwargs
-) -> List[Keyword]:
+async def extract_keywords(text: str, api_key: str, **kwargs) -> list[Keyword]:
     """Simple keyword extraction function."""
     async with SIEXClient(api_key=api_key) as client:
         return await client.extract(text, **kwargs)

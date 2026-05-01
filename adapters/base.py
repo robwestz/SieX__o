@@ -33,7 +33,6 @@ constraints dict — useful when an external caller just wants the JSON blob.
 from __future__ import annotations
 
 import logging
-import textwrap
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +46,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # AdapterOutput — structured return value
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class AdapterOutput:
@@ -148,6 +148,7 @@ class AdapterOutput:
 # ---------------------------------------------------------------------------
 # BaseAdapter — abstract base
 # ---------------------------------------------------------------------------
+
 
 class BaseAdapter(ABC):
     """
@@ -273,9 +274,7 @@ class BaseAdapter(ABC):
         try:
             return path.read_text(encoding="utf-8")
         except FileNotFoundError:
-            logger.warning(
-                "Adapter %r: prompt template not found at %s", self.get_domain(), path
-            )
+            logger.warning("Adapter %r: prompt template not found at %s", self.get_domain(), path)
             return None
 
     def render_prompt(self, output: AdapterOutput) -> str | None:
@@ -314,6 +313,7 @@ class BaseAdapter(ABC):
 # AdapterRegistry — simple dict-based lookup
 # ---------------------------------------------------------------------------
 
+
 class AdapterRegistry:
     """
     Registry mapping domain strings to BaseAdapter subclasses.
@@ -342,9 +342,7 @@ class AdapterRegistry:
             adapter_class: The BaseAdapter subclass (not an instance).
         """
         if domain in cls._adapters:
-            logger.debug(
-                "AdapterRegistry: overwriting existing adapter for %r", domain
-            )
+            logger.debug("AdapterRegistry: overwriting existing adapter for %r", domain)
         cls._adapters[domain] = adapter_class
         logger.debug("AdapterRegistry: registered %r → %s", domain, adapter_class.__name__)
 

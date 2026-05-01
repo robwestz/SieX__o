@@ -4,12 +4,11 @@ Active learning system for continuous model improvement.
 
 import asyncio
 import logging
-from typing import List, Dict, Any, Tuple, Optional
 from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
-from sklearn.metrics import precision_recall_fscore_support
-import torch
-from sentence_transformers import SentenceTransformer, InputExample, losses
+from sentence_transformers import InputExample, SentenceTransformer, losses
 from torch.utils.data import DataLoader
 
 logger = logging.getLogger(__name__)
@@ -18,26 +17,27 @@ logger = logging.getLogger(__name__)
 @dataclass
 class FeedbackSample:
     """User feedback on extraction results."""
+
     text: str
-    extracted_keywords: List[str]
-    correct_keywords: List[str]
+    extracted_keywords: list[str]
+    correct_keywords: list[str]
     user_rating: float
     timestamp: float
-    context: Dict[str, Any]
+    context: dict[str, Any]
 
 
 class ActiveLearningPipeline:
     """Continuous learning from user feedback."""
 
     def __init__(
-            self,
-            base_model: SentenceTransformer,
-            feedback_buffer_size: int = 1000,
-            retrain_threshold: int = 100,
-            uncertainty_threshold: float = 0.5
+        self,
+        base_model: SentenceTransformer,
+        feedback_buffer_size: int = 1000,
+        retrain_threshold: int = 100,
+        uncertainty_threshold: float = 0.5,
     ):
         self.base_model = base_model
-        self.feedback_buffer: List[FeedbackSample] = []
+        self.feedback_buffer: list[FeedbackSample] = []
         self.feedback_buffer_size = feedback_buffer_size
         self.retrain_threshold = retrain_threshold
         self.uncertainty_threshold = uncertainty_threshold
@@ -78,56 +78,40 @@ class ActiveLearningPipeline:
         # Clear buffer
         self.feedback_buffer = []
 
-    def _prepare_training_data(self) -> List[InputExample]:
+    def _prepare_training_data(self) -> list[InputExample]:
         """Convert feedback to training examples."""
         examples = []
 
         for feedback in self.feedback_buffer:
             # Positive examples (correct keywords)
             for keyword in feedback.correct_keywords:
-                examples.append(InputExample(
-                    texts=[feedback.text, keyword],
-                    label=1.0
-                ))
+                examples.append(InputExample(texts=[feedback.text, keyword], label=1.0))
 
             # Negative examples (incorrect extractions)
             incorrect = set(feedback.extracted_keywords) - set(feedback.correct_keywords)
             for keyword in incorrect:
-                examples.append(InputExample(
-                    texts=[feedback.text, keyword],
-                    label=0.0
-                ))
+                examples.append(InputExample(texts=[feedback.text, keyword], label=0.0))
 
             # Hard negatives (similar but wrong)
-            hard_negatives = self._generate_hard_negatives(
-                feedback.text,
-                feedback.correct_keywords
-            )
+            hard_negatives = self._generate_hard_negatives(feedback.text, feedback.correct_keywords)
             for neg in hard_negatives:
-                examples.append(InputExample(
-                    texts=[feedback.text, neg],
-                    label=0.0
-                ))
+                examples.append(InputExample(texts=[feedback.text, neg], label=0.0))
 
         return examples
 
-    def _generate_hard_negatives(self, text: str, correct_keywords: List[str]) -> List[str]:
+    def _generate_hard_negatives(self, text: str, correct_keywords: list[str]) -> list[str]:
         """Generate challenging negative examples."""
         # This would use the current model to find similar but incorrect terms
         # Simplified implementation
         return []
 
-    async def _fine_tune_model(self, training_samples: List[InputExample]) -> SentenceTransformer:
+    async def _fine_tune_model(self, training_samples: list[InputExample]) -> SentenceTransformer:
         """Fine-tune the model with new samples."""
         # Create a copy of the model
         new_model = SentenceTransformer(self.base_model._modules)
 
         # Prepare DataLoader
-        train_dataloader = DataLoader(
-            training_samples,
-            shuffle=True,
-            batch_size=16
-        )
+        train_dataloader = DataLoader(training_samples, shuffle=True, batch_size=16)
 
         # Define loss
         train_loss = losses.ContrastiveLoss(new_model)
@@ -138,25 +122,27 @@ class ActiveLearningPipeline:
             epochs=3,
             warmup_steps=100,
             evaluation_steps=500,
-            output_path=f'models/active_learning_v{self.model_version + 1}'
+            output_path=f"models/active_learning_v{self.model_version + 1}",
         )
 
         return new_model
 
-    def _should_deploy(self, current_metrics: Dict, new_metrics: Dict) -> bool:
+    def _should_deploy(self, current_metrics: dict, new_metrics: dict) -> bool:
         """Decide if new model should be deployed."""
         # Compare key metrics
         improvement = (
-                new_metrics['f1_score'] > current_metrics['f1_score'] * 1.02 and
-                new_metrics['precision'] >= current_metrics['precision'] * 0.98
+            new_metrics["f1_score"] > current_metrics["f1_score"] * 1.02
+            and new_metrics["precision"] >= current_metrics["precision"] * 0.98
         )
 
         # Store performance history
-        self.performance_history.append({
-            'version': self.model_version,
-            'metrics': current_metrics,
-            'timestamp': asyncio.get_event_loop().time()
-        })
+        self.performance_history.append(
+            {
+                "version": self.model_version,
+                "metrics": current_metrics,
+                "timestamp": asyncio.get_event_loop().time(),
+            }
+        )
 
         return improvement
 
@@ -166,12 +152,14 @@ class ActiveLearningPipeline:
         self.model_version += 1
 
         # Save model
-        model.save(f'models/production_v{self.model_version}')
+        model.save(f"models/production_v{self.model_version}")
 
         # Update model registry
         await self._update_model_registry()
 
-    def get_uncertainty_samples(self, candidates: List[str], embeddings: np.ndarray) -> List[Tuple[str, float]]:
+    def get_uncertainty_samples(
+        self, candidates: list[str], embeddings: np.ndarray
+    ) -> list[tuple[str, float]]:
         """Identify samples with high uncertainty for human review."""
         uncertainties = []
 

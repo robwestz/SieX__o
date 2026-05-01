@@ -3,6 +3,7 @@ Integration tests for the SiE-X FastAPI application.
 Tests run against the API contract; if the backend module is not yet
 available the entire module is skipped (not errored).
 """
+
 import os
 
 import pytest
@@ -18,6 +19,7 @@ from fastapi.testclient import TestClient  # noqa: E402 — after importorskip
 # ---------------------------------------------------------------------------
 # Helpers / fixtures
 # ---------------------------------------------------------------------------
+
 
 def _make_fresh_app(tmp_path):
     """
@@ -48,6 +50,7 @@ def client(tmp_path):
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
+
 
 def test_healthz_returns_ok(client):
     """GET /healthz must return 200 with body {"status": "ok"}."""
@@ -84,9 +87,9 @@ def test_query_after_ingest_returns_hit(client):
     assert "hits" in body, f"Missing hits in {body}"
     assert isinstance(body["hits"], list), "hits must be a list"
     labels = [h.get("label", "") for h in body["hits"]]
-    assert any("find_me" in lbl for lbl in labels), (
-        f"Expected at least one hit with 'find_me' in label; got labels={labels}"
-    )
+    assert any(
+        "find_me" in lbl for lbl in labels
+    ), f"Expected at least one hit with 'find_me' in label; got labels={labels}"
 
 
 def test_graph_endpoint_returns_nodes_and_links(client):
@@ -116,17 +119,20 @@ def test_ingest_rejects_path_traversal_source_name(client):
         json={"text": "malicious = True", "source_name": suspicious_source},
     )
     # Must not be a server error
-    assert resp.status_code != 500, (
-        f"Server returned 500 on path-traversal source_name: {resp.text}"
-    )
-    assert resp.status_code in (200, 201, 400, 422), (
-        f"Unexpected status {resp.status_code} for path-traversal input"
-    )
+    assert (
+        resp.status_code != 500
+    ), f"Server returned 500 on path-traversal source_name: {resp.text}"
+    assert resp.status_code in (
+        200,
+        201,
+        400,
+        422,
+    ), f"Unexpected status {resp.status_code} for path-traversal input"
     # Confirm no file was created at the traversal target
     traversal_target = r"C:\Virtuell hd\etc\passwd"
-    assert not os.path.exists(traversal_target), (
-        f"Path traversal succeeded — file created at {traversal_target}"
-    )
+    assert not os.path.exists(
+        traversal_target
+    ), f"Path traversal succeeded — file created at {traversal_target}"
 
 
 def test_root_serves_index_html(client):

@@ -12,14 +12,14 @@ Usage:
 """
 
 import time
-from typing import Any, Dict, Optional
-
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Validator 1: test_latency
 # ---------------------------------------------------------------------------
 
-def test_latency(engine: Optional[Any] = None) -> Dict[str, Any]:
+
+def test_latency(engine: Any | None = None) -> dict[str, Any]:
     """
     Validate that keyword extraction completes within the 500 ms latency budget.
 
@@ -35,6 +35,7 @@ def test_latency(engine: Optional[Any] = None) -> Dict[str, Any]:
             latency (float) — measured latency in milliseconds
             reason (str|None) — failure description or None on pass
     """
+
     class _MockEngine:
         def extract(self, text: str, **kwargs):
             return []
@@ -56,7 +57,8 @@ def test_latency(engine: Optional[Any] = None) -> Dict[str, Any]:
 # Validator 2: test_accuracy
 # ---------------------------------------------------------------------------
 
-def test_accuracy(engine: Optional[Any] = None) -> Dict[str, Any]:
+
+def test_accuracy(engine: Any | None = None) -> dict[str, Any]:
     """
     Validate that keyword extraction returns at least one expected term per test case.
 
@@ -78,12 +80,14 @@ def test_accuracy(engine: Optional[Any] = None) -> Dict[str, Any]:
             accuracy (float)   — fraction of cases that passed (0.0 – 1.0)
             reason (str|None)  — failure description or None on pass
     """
+
     class _Kw:
         def __init__(self, text):
             self.text = text
 
     class _MockEngine:
         """Returns the expected keywords verbatim so accuracy = 1.0."""
+
         def extract(self, text: str, top_k: int = 5, **kwargs):
             if "Apple" in text:
                 return [_Kw("Apple Inc."), _Kw("technology company")]
@@ -116,7 +120,8 @@ def test_accuracy(engine: Optional[Any] = None) -> Dict[str, Any]:
 # Validator 3: test_memory_usage
 # ---------------------------------------------------------------------------
 
-def test_memory_usage(engine: Optional[Any] = None) -> Dict[str, Any]:
+
+def test_memory_usage(engine: Any | None = None) -> dict[str, Any]:
     """
     Validate that the current process memory usage is below 80 %.
 
@@ -137,6 +142,7 @@ def test_memory_usage(engine: Optional[Any] = None) -> Dict[str, Any]:
     """
     try:
         import psutil
+
         process = psutil.Process()
         memory_percent = process.memory_percent()
         return {
@@ -158,7 +164,8 @@ def test_memory_usage(engine: Optional[Any] = None) -> Dict[str, Any]:
 # run_all: convenience aggregator
 # ---------------------------------------------------------------------------
 
-def run_all(engine: Optional[Any] = None) -> Dict[str, Dict[str, Any]]:
+
+def run_all(engine: Any | None = None) -> dict[str, dict[str, Any]]:
     """
     Run all three health-check validators and return a combined result dict.
 

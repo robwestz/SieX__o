@@ -1,0 +1,31 @@
+# SiE-X — Docker Compose
+# Usage: docker compose up
+# Requires: .env file in the same directory (copy from .env.example)
+
+services:
+  siex:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: siex
+    ports:
+      - "8000:8000"
+    env_file: .env
+    volumes:
+      - graph-data:/app/graphify-out
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/healthz"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  graph-data:
+    driver: local

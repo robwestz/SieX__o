@@ -1,0 +1,53 @@
+# SiE-X — Docker build context exclusions
+# Keeps the image lean and avoids leaking dev/test artefacts.
+
+# Output directories (mounted as volumes at runtime instead)
+graphify-out/
+
+# Legacy / inactive code — never ship to production
+inaktuella/
+
+# graphify-5 is a vendored runtime dependency (bootstrapped onto sys.path by
+# sie_x_graphify/main.py). The package itself must reach the image; only its
+# dev/test artefacts are excluded here.
+graphify-5/tests/
+graphify-5/docs/
+graphify-5/.git/
+
+# Test artefacts
+tests copy/
+.pytest_tmp/
+tests/
+"tests copy"/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Developer tooling state
+.devin/
+.omc/
+.archive/
+.claude/
+.harness/
+.github/
+
+# Editors and OS noise
+.vscode/
+.idea/
+*.DS_Store
+Thumbs.db
+
+# Local secrets — never bake into image
+.env
+*.env
+
+# Git history
+.git/
+.gitignore
+
+# CI / docs
+docs/
+*.md

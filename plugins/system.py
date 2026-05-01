@@ -2,15 +2,17 @@
 Plugin system for extending SIE-X functionality.
 """
 
+import ast
 import asyncio
-import logging
-from typing import List, Dict, Any, Optional, Type, Callable
-from abc import ABC, abstractmethod
 import importlib
 import inspect
+import logging
+from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
 import yaml
-import ast
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,7 @@ class PluginInterface(ABC):
         pass
 
     @abstractmethod
-    def initialize(self, engine: 'SemanticIntelligenceEngine', config: Dict[str, Any]):
+    def initialize(self, engine: "SemanticIntelligenceEngine", config: dict[str, Any]):
         """Initialize plugin with engine reference."""
         pass
 
@@ -51,36 +53,24 @@ class ExtractorPlugin(PluginInterface):
     """Base class for custom keyword extractors."""
 
     @abstractmethod
-    async def extract(
-            self,
-            text: str,
-            options: Dict[str, Any]
-    ) -> List['Keyword']:
+    async def extract(self, text: str, options: dict[str, Any]) -> list["Keyword"]:
         """Extract keywords using custom logic."""
         pass
 
-    def get_supported_languages(self) -> List[str]:
+    def get_supported_languages(self) -> list[str]:
         """Get list of supported languages."""
-        return ['en']  # Default to English
+        return ["en"]  # Default to English
 
-    def get_capabilities(self) -> Dict[str, Any]:
+    def get_capabilities(self) -> dict[str, Any]:
         """Get plugin capabilities."""
-        return {
-            'async': True,
-            'batch_processing': False,
-            'streaming': False
-        }
+        return {"async": True, "batch_processing": False, "streaming": False}
 
 
 class ProcessorPlugin(PluginInterface):
     """Base class for post-processing plugins."""
 
     @abstractmethod
-    async def process(
-            self,
-            keywords: List['Keyword'],
-            context: Dict[str, Any]
-    ) -> List['Keyword']:
+    async def process(self, keywords: list["Keyword"], context: dict[str, Any]) -> list["Keyword"]:
         """Process extracted keywords."""
         pass
 
@@ -90,10 +80,10 @@ class PluginManager:
 
     def __init__(self, plugin_dir: Path = Path("plugins")):
         self.plugin_dir = plugin_dir
-        self.plugins: Dict[str, PluginInterface] = {}
-        self.extractors: Dict[str, ExtractorPlugin] = {}
-        self.processors: Dict[str, ProcessorPlugin] = {}
-        self.hooks: Dict[str, List[Callable]] = {}
+        self.plugins: dict[str, PluginInterface] = {}
+        self.extractors: dict[str, ExtractorPlugin] = {}
+        self.processors: dict[str, ProcessorPlugin] = {}
+        self.hooks: dict[str, list[Callable]] = {}
 
     def discover_plugins(self):
         """Discover and load plugins from plugin directory."""
@@ -123,18 +113,13 @@ class PluginManager:
             return
 
         # Load module
-        spec = importlib.util.spec_from_file_location(
-            f"sie_x_plugin_{file_path.stem}",
-            file_path
-        )
+        spec = importlib.util.spec_from_file_location(f"sie_x_plugin_{file_path.stem}", file_path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
 
         # Find plugin classes
         for name, obj in inspect.getmembers(module):
-            if (inspect.isclass(obj) and
-                    issubclass(obj, PluginInterface) and
-                    obj != PluginInterface):
+            if inspect.isclass(obj) and issubclass(obj, PluginInterface) and obj != PluginInterface:
                 # Instantiate plugin
                 plugin = obj()
                 self.register_plugin(plugin)
@@ -157,7 +142,7 @@ class PluginManager:
 
         logger.info(f"Registered plugin: {plugin_id}")
 
-    def get_plugin(self, name: str, version: Optional[str] = None) -> Optional[PluginInterface]:
+    def get_plugin(self, name: str, version: str | None = None) -> PluginInterface | None:
         """Get plugin by name and optional version."""
         if version:
             return self.plugins.get(f"{name}:{version}")
@@ -169,19 +154,19 @@ class PluginManager:
 
         return None
 
-    def list_plugins(self) -> List[Dict[str, Any]]:
+    def list_plugins(self) -> list[dict[str, Any]]:
         """List all registered plugins."""
         return [
             {
-                'name': plugin.name,
-                'version': plugin.version,
-                'description': plugin.description,
-                'type': type(plugin).__name__
+                "name": plugin.name,
+                "version": plugin.version,
+                "description": plugin.description,
+                "type": type(plugin).__name__,
             }
             for plugin in self.plugins.values()
         ]
 
-    def initialize_all(self, engine: 'SemanticIntelligenceEngine', config: Dict[str, Any]):
+    def initialize_all(self, engine: "SemanticIntelligenceEngine", config: dict[str, Any]):
         """Initialize all plugins."""
         for plugin in self.plugins.values():
             try:
@@ -203,7 +188,7 @@ class PluginManager:
             self.hooks[hook_name] = []
         self.hooks[hook_name].append(callback)
 
-    async def execute_hook(self, hook_name: str, *args, **kwargs) -> List[Any]:
+    async def execute_hook(self, hook_name: str, *args, **kwargs) -> list[Any]:
         """Execute all callbacks for a hook."""
         if hook_name not in self.hooks:
             return []
@@ -221,9 +206,9 @@ class PluginManager:
 
         return results
 
-    def _extract_plugin_metadata(self, file_path: Path) -> Optional[Dict[str, Any]]:
+    def _extract_plugin_metadata(self, file_path: Path) -> dict[str, Any] | None:
         """Extract plugin metadata from file."""
-        with open(file_path, 'r') as f:
+        with open(file_path) as f:
             content = f.read()
 
         # Look for metadata in docstring
@@ -239,13 +224,14 @@ class PluginManager:
 
         return None
 
-    def _validate_plugin_metadata(self, metadata: Dict[str, Any]) -> bool:
+    def _validate_plugin_metadata(self, metadata: dict[str, Any]) -> bool:
         """Validate plugin metadata."""
-        required_fields = ['name', 'version', 'type', 'author']
+        required_fields = ["name", "version", "type", "author"]
         return all(field in metadata for field in required_fields)
 
 
 # Example Custom Plugins
+
 
 class DomainSpecificExtractor(ExtractorPlugin):
     """
@@ -271,17 +257,13 @@ class DomainSpecificExtractor(ExtractorPlugin):
     def description(self) -> str:
         return "Extract domain-specific keywords using custom rules"
 
-    def initialize(self, engine: 'SemanticIntelligenceEngine', config: Dict[str, Any]):
+    def initialize(self, engine: "SemanticIntelligenceEngine", config: dict[str, Any]):
         """Initialize with domain configuration."""
         self.engine = engine
-        self.domain_rules = config.get('rules', {})
-        self.domain_vocabulary = config.get('vocabulary', [])
+        self.domain_rules = config.get("rules", {})
+        self.domain_vocabulary = config.get("vocabulary", [])
 
-    async def extract(
-            self,
-            text: str,
-            options: Dict[str, Any]
-    ) -> List['Keyword']:
+    async def extract(self, text: str, options: dict[str, Any]) -> list["Keyword"]:
         """Extract keywords using domain rules."""
         keywords = []
 
@@ -300,22 +282,18 @@ class DomainSpecificExtractor(ExtractorPlugin):
         domain_terms = self._extract_domain_terms(text)
         for term in domain_terms:
             if not any(kw.text == term for kw in keywords):
-                keywords.append(Keyword(
-                    text=term,
-                    score=0.8,
-                    type='DOMAIN',
-                    count=1,
-                    related_terms=[]
-                ))
+                keywords.append(
+                    Keyword(text=term, score=0.8, type="DOMAIN", count=1, related_terms=[])
+                )
 
         return sorted(keywords, key=lambda k: k.score, reverse=True)
 
-    def _is_domain_relevant(self, keyword: 'Keyword') -> bool:
+    def _is_domain_relevant(self, keyword: "Keyword") -> bool:
         """Check if keyword is domain relevant."""
         # Implement domain-specific logic
         return True
 
-    def _extract_domain_terms(self, text: str) -> List[str]:
+    def _extract_domain_terms(self, text: str) -> list[str]:
         """Extract domain-specific terms using rules."""
         # Implement rule-based extraction
         return []
@@ -349,23 +327,19 @@ class AcademicCitationProcessor(ProcessorPlugin):
     def description(self) -> str:
         return "Extract and process academic citations from keywords"
 
-    def initialize(self, engine: 'SemanticIntelligenceEngine', config: Dict[str, Any]):
+    def initialize(self, engine: "SemanticIntelligenceEngine", config: dict[str, Any]):
         """Initialize processor."""
         self.engine = engine
-        self.citation_patterns = config.get('patterns', [])
+        self.citation_patterns = config.get("patterns", [])
 
-    async def process(
-            self,
-            keywords: List['Keyword'],
-            context: Dict[str, Any]
-    ) -> List['Keyword']:
+    async def process(self, keywords: list["Keyword"], context: dict[str, Any]) -> list["Keyword"]:
         """Process keywords to identify citations."""
         processed = []
 
         for kw in keywords:
             # Check if keyword looks like a citation
             if self._is_citation(kw.text):
-                kw.type = 'CITATION'
+                kw.type = "CITATION"
 
                 # Extract citation components
                 components = self._parse_citation(kw.text)
@@ -382,38 +356,35 @@ class AcademicCitationProcessor(ProcessorPlugin):
         """Check if text is a citation."""
         # Simple heuristic - contains year in parentheses
         import re
-        return bool(re.search(r'\(\d{4}\)', text))
 
-    def _parse_citation(self, citation: str) -> Dict[str, str]:
+        return bool(re.search(r"\(\d{4}\)", text))
+
+    def _parse_citation(self, citation: str) -> dict[str, str]:
         """Parse citation components."""
         # Simplified parsing
         import re
 
-        year_match = re.search(r'\((\d{4})\)', citation)
+        year_match = re.search(r"\((\d{4})\)", citation)
         year = year_match.group(1) if year_match else None
 
-        authors = citation.split('(')[0].strip() if '(' in citation else citation
+        authors = citation.split("(")[0].strip() if "(" in citation else citation
 
-        return {
-            'authors': authors,
-            'year': year,
-            'full_citation': citation
-        }
+        return {"authors": authors, "year": year, "full_citation": citation}
 
     def _find_related_citations(
-            self,
-            citation: 'Keyword',
-            all_keywords: List['Keyword']
-    ) -> List[str]:
+        self, citation: "Keyword", all_keywords: list["Keyword"]
+    ) -> list[str]:
         """Find related citations."""
         related = []
 
-        citation_year = citation.metadata.get('year')
+        citation_year = citation.metadata.get("year")
         if citation_year:
             for kw in all_keywords:
-                if (kw != citation and
-                        hasattr(kw, 'metadata') and
-                        kw.metadata.get('year') == citation_year):
+                if (
+                    kw != citation
+                    and hasattr(kw, "metadata")
+                    and kw.metadata.get("year") == citation_year
+                ):
                     related.append(kw.text)
 
         return related
@@ -436,12 +407,12 @@ PLUGIN_CONFIG_SCHEMA = {
                     "properties": {
                         "enabled": {"type": "boolean"},
                         "version": {"type": "string"},
-                        "config": {"type": "object"}
-                    }
+                        "config": {"type": "object"},
+                    },
                 }
-            }
+            },
         },
         "plugin_directory": {"type": "string"},
-        "auto_discover": {"type": "boolean"}
-    }
+        "auto_discover": {"type": "boolean"},
+    },
 }
