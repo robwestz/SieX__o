@@ -63,3 +63,20 @@ venv/
 # Temporary files
 *.tmp
 *.temp
+
+# Knowledge graph runtime state
+graphify-out/
+
+# Pytest temp dirs
+.pytest_tmp/
+
+# Agent harness runtime state
+.claude/
+.omc/sessions/
+.omc/state/checkpoints/
+.omc/state/last-tool-error.json
+.omc/state/mission-state.json
+.devin/local/
+
+# Cascade / Windsurf worktrees
+.windsurf/
