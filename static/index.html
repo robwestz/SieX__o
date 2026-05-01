@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SiE-X — Semantic Intelligence Engine</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --border: #d1d1d6;
+      --text: #1d1d1f;
+      --text-sub: #6e6e73;
+      --accent: #0071e3;
+      --accent-hover: #0077ed;
+      --green: #28a745;
+      --red: #dc3545;
+      --yellow: #ffc107;
+      --radius: 10px;
+      --shadow: 0 1px 4px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                   Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 24px 16px 60px;
+    }
+
+    .page { max-width: 900px; margin: 0 auto; }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      letter-spacing: -.5px;
+      flex: 1;
+    }
+    header h1 span { color: var(--accent); }
+
+    .health-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: .78rem;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .health-pill .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--yellow);
+      flex-shrink: 0;
+    }
+    .health-pill.ok   .dot { background: var(--green); }
+    .health-pill.err  .dot { background: var(--red); }
+
+    /* ── Cards / sections ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--text-sub);
+      margin-bottom: 16px;
+    }
+
+    /* ── Form elements ── */
+    label {
+      display: block;
+      font-size: .85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text-sub);
+    }
+    textarea, input[type="text"], input[type="number"], input[type="search"] {
+      width: 100%;
+      font-family: inherit;
+      font-size: .92rem;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      transition: border-color .15s, box-shadow .15s;
+      outline: none;
+    }
+    textarea:focus,
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,113,227,.18);
+    }
+    textarea { resize: vertical; }
+
+    .row {
+      display: flex;
+      gap: 12px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .row .field { flex: 1; min-width: 140px; }
+    .row .field-sm { flex: 0 0 120px; }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-size: .9rem;
+      font-weight: 600;
+      padding: 9px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      transition: background .15s, transform .1s, box-shadow .15s;
+      outline: none;
+    }
+    button:hover  { background: var(--accent-hover); }
+    button:active { transform: scale(.97); }
+    button:focus-visible {
+      box-shadow: 0 0 0 3px rgba(0,113,227,.35);
+    }
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--accent);
+      border: 1.5px solid var(--accent);
+    }
+    .btn-secondary:hover { background: #eaf3fd; }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    button.loading .spinner { display: inline-block; }
+    .btn-secondary .spinner {
+      border-color: rgba(0,113,227,.3);
+      border-top-color: var(--accent);
+    }
+
+    /* ── Messages ── */
+    .msg {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: .88rem;
+      display: none;
+    }
+    .msg.show { display: block; }
+    .msg.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+    .msg.error   { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    .msg.info    { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+    /* ── Ingest result ── */
+    .ingest-result { margin-top: 14px; display: none; }
+    .ingest-result.show { display: block; }
+    .ingest-result .graph-path {
+      font-size: .8rem;
+      color: var(--text-sub);
+      word-break: break-all;
+      margin-bottom: 8px;
+    }
+    .node-id-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .node-chip {
+      font-size: .75rem;
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      background: #eef;
+      color: #334;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #ccd;
+    }
+    .node-more {
+      font-size: .75rem;
+      color: var(--text-sub);
+      align-self: center;
+    }
+
+    /* ── Query results ── */
+    .results-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .hit-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--bg);
+    }
+    .hit-label {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+    .hit-meta {
+      font-size: .8rem;
+      color: var(--text-sub);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .score-badge {
+      display: inline-block;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #fff;
+    }
+    .dist-badge {
+      display: inline-block;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 12px;
+      background: #6c757d;
+      color: #fff;
+    }
+    .empty-state {
+      text-align: center;
+      color: var(--text-sub);
+      padding: 28px;
+      font-size: .9rem;
+    }
+
+    /* ── Graph section ── */
+    .graph-stats {
+      font-size: .95rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    details { margin-top: 10px; }
+    summary {
+      cursor: pointer;
+      font-size: .85rem;
+      color: var(--accent);
+      font-weight: 600;
+      user-select: none;
+    }
+    summary:focus-visible { outline: 2px solid var(--accent); border-radius: 3px; }
+    .node-label-list {
+      margin-top: 10px;
+      font-size: .82rem;
+      font-family: "SF Mono", "Fira Code", Consolas, monospace;
+      color: var(--text-sub);
+      line-height: 1.8;
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--bg);
+    }
+    .node-label-list li { list-style: none; }
+    .node-label-list li::before { content: "· "; color: var(--accent); }
+
+    /* ── Mobile tweaks ── */
+    @media (max-width: 520px) {
+      header h1 { font-size: 1.25rem; }
+      .row { flex-direction: column; }
+      .row .field-sm { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Header ── -->
+  <header>
+    <h1>SiE-X — <span>Semantic Intelligence Engine</span></h1>
+    <div class="health-pill" id="healthPill">
+      <span class="dot"></span>
+      <span id="healthText">checking…</span>
+    </div>
+  </header>
+
+  <!-- ── Section 1: Ingest ── -->
+  <section class="card" aria-labelledby="ingestHeading">
+    <h2 id="ingestHeading">Ingest</h2>
+
+    <label for="ingestText">Source text</label>
+    <textarea id="ingestText" rows="10"
+              placeholder="Paste code, docs, or any text to ingest into the knowledge graph…"></textarea>
+
+    <div class="row">
+      <div class="field">
+        <label for="sourceName">Source name</label>
+        <input type="text" id="sourceName" value="snippet.py"
+               placeholder="e.g. snippet.py">
+      </div>
+      <div class="field-sm" style="display:flex; align-items:flex-end;">
+        <button id="ingestBtn" onclick="doIngest()">
+          <span class="spinner"></span>
+          Ingest
+        </button>
+      </div>
+    </div>
+
+    <div class="msg" id="ingestMsg"></div>
+    <div class="ingest-result" id="ingestResult">
+      <div class="graph-path" id="ingestGraphPath"></div>
+      <div class="node-id-list" id="ingestNodeIds"></div>
+    </div>
+  </section>
+
+  <!-- ── Section 2: Query ── -->
+  <section class="card" aria-labelledby="queryHeading">
+    <h2 id="queryHeading">Query</h2>
+
+    <div class="row">
+      <div class="field">
+        <label for="queryInput">Search term</label>
+        <input type="search" id="queryInput" placeholder="e.g. graph traversal"
+               onkeydown="if(event.key==='Enter') doQuery()">
+      </div>
+      <div class="field-sm">
+        <label for="maxResults">Max results</label>
+        <input type="number" id="maxResults" value="10" min="1" max="200">
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button id="queryBtn" onclick="doQuery()">
+          <span class="spinner"></span>
+          Query
+        </button>
+      </div>
+    </div>
+
+    <div class="msg" id="queryMsg"></div>
+    <div id="queryResults"></div>
+  </section>
+
+  <!-- ── Section 3: Graph snapshot ── -->
+  <section class="card" aria-labelledby="graphHeading">
+    <h2 id="graphHeading">Graph Snapshot</h2>
+
+    <button class="btn-secondary" id="graphBtn" onclick="doGraph()">
+      <span class="spinner"></span>
+      Reload graph
+    </button>
+
+    <div class="msg" id="graphMsg"></div>
+    <div id="graphStats" style="margin-top:14px;"></div>
+  </section>
+
+</div><!-- /.page -->
+
+<script>
+"use strict";
+
+/* ── Utility helpers ── */
+function setLoading(btn, on) {
+  btn.disabled = on;
+  btn.classList.toggle("loading", on);
+}
+
+function showMsg(el, text, type) {
+  el.textContent = text;
+  el.className = "msg show " + type;
+}
+
+function hideMsg(el) {
+  el.className = "msg";
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/* ── Health check ── */
+async function checkHealth() {
+  const pill = document.getElementById("healthPill");
+  const txt  = document.getElementById("healthText");
+  try {
+    const r = await fetch("/healthz", { cache: "no-store" });
+    const j = await r.json();
+    if (j && j.status === "ok") {
+      pill.className = "health-pill ok";
+      txt.textContent = "API healthy";
+    } else {
+      throw new Error("unexpected status");
+    }
+  } catch {
+    pill.className = "health-pill err";
+    txt.textContent = "API unreachable";
+  }
+}
+
+checkHealth();
+setInterval(checkHealth, 10_000);
+
+/* ── Ingest ── */
+async function doIngest() {
+  const btn      = document.getElementById("ingestBtn");
+  const msgEl    = document.getElementById("ingestMsg");
+  const resultEl = document.getElementById("ingestResult");
+  const text     = document.getElementById("ingestText").value.trim();
+  const source   = document.getElementById("sourceName").value.trim() || "snippet.py";
+
+  hideMsg(msgEl);
+  resultEl.classList.remove("show");
+
+  if (!text) {
+    showMsg(msgEl, "Please enter some text to ingest.", "error");
+    return;
+  }
+
+  setLoading(btn, true);
+  try {
+    const res = await fetch("/api/ingest", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ text, source_name: source }),
+    });
+
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      const detail = (body && (body.detail || body.error)) || res.statusText;
+      showMsg(msgEl, "Error " + res.status + ": " + detail, "error");
+      return;
+    }
+
+    const ids  = Array.isArray(body.node_ids) ? body.node_ids : [];
+    const path = body.graph_path || "";
+
+    document.getElementById("ingestGraphPath").textContent =
+      path ? "Graph path: " + path : "";
+
+    const chipContainer = document.getElementById("ingestNodeIds");
+    chipContainer.innerHTML = "";
+
+    const MAX_CHIPS = 40;
+    ids.slice(0, MAX_CHIPS).forEach(function(id) {
+      const chip = document.createElement("span");
+      chip.className = "node-chip";
+      chip.textContent = id;
+      chipContainer.appendChild(chip);
+    });
+    if (ids.length > MAX_CHIPS) {
+      const more = document.createElement("span");
+      more.className = "node-more";
+      more.textContent = "+" + (ids.length - MAX_CHIPS) + " more";
+      chipContainer.appendChild(more);
+    }
+
+    resultEl.classList.add("show");
+    showMsg(msgEl,
+      "Ingested successfully — " + ids.length + " node" + (ids.length !== 1 ? "s" : "") + " created.",
+      "success");
+  } catch (err) {
+    showMsg(msgEl, "Network error: " + err.message, "error");
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+/* ── Query ── */
+async function doQuery() {
+  const btn       = document.getElementById("queryBtn");
+  const msgEl     = document.getElementById("queryMsg");
+  const resultsEl = document.getElementById("queryResults");
+  const q         = document.getElementById("queryInput").value.trim();
+  const maxR      = parseInt(document.getElementById("maxResults").value, 10) || 10;
+
+  hideMsg(msgEl);
+  resultsEl.innerHTML = "";
+
+  if (!q) {
+    showMsg(msgEl, "Please enter a search term.", "error");
+    return;
+  }
+
+  setLoading(btn, true);
+  try {
+    const url = "/api/query?q=" + encodeURIComponent(q) + "&max_results=" + maxR;
+    const res = await fetch(url);
+    const body = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      const detail = (body && (body.detail || body.error)) || res.statusText;
+      showMsg(msgEl, "Error " + res.status + ": " + detail, "error");
+      return;
+    }
+
+    const hits = Array.isArray(body.hits) ? body.hits : [];
+
+    if (hits.length === 0) {
+      resultsEl.innerHTML = '<div class="empty-state">No results found for "<strong>' + escHtml(q) + '</strong>".</div>';
+      return;
+    }
+
+    const list = document.createElement("div");
+    list.className = "results-list";
+
+    hits.forEach(function(h) {
+      const card = document.createElement("div");
+      card.className = "hit-card";
+
+      const label = document.createElement("div");
+      label.className = "hit-label";
+      label.textContent = h.label || h.node_id || "(no label)";
+
+      const meta = document.createElement("div");
+      meta.className = "hit-meta";
+
+      if (h.source_file) {
+        const sf = document.createElement("span");
+        sf.textContent = h.source_file;
+        meta.appendChild(sf);
+      }
+
+      if (h.lexical_score != null) {
+        const sb = document.createElement("span");
+        sb.className = "score-badge";
+        sb.title = "Lexical score";
+        sb.textContent = "lex " + Number(h.lexical_score).toFixed(3);
+        meta.appendChild(sb);
+      }
+
+      if (h.graph_distance != null) {
+        const db = document.createElement("span");
+        db.className = "dist-badge";
+        db.title = "Graph distance";
+        db.textContent = "dist " + h.graph_distance;
+        meta.appendChild(db);
+      }
+
+      if (h.source_location && typeof h.source_location === "object") {
+        const loc = document.createElement("span");
+        const sl = h.source_location;
+        const parts = [];
+        if (sl.line   != null) parts.push("line " + sl.line);
+        if (sl.column != null) parts.push("col " + sl.column);
+        if (sl.start  != null) parts.push("start " + sl.start);
+        if (sl.end    != null) parts.push("end " + sl.end);
+        loc.textContent = parts.length ? parts.join(", ") : JSON.stringify(sl);
+        meta.appendChild(loc);
+      }
+
+      card.appendChild(label);
+      card.appendChild(meta);
+      list.appendChild(card);
+    });
+
+    resultsEl.appendChild(list);
+  } catch (err) {
+    showMsg(msgEl, "Network error: " + err.message, "error");
+  } finally {
+    setLoading(btn, false);
+  }
+}
+
+/* ── Graph snapshot ── */
+async function doGraph() {
+  const btn     = document.getElementById("graphBtn");
+  const msgEl   = document.getElementById("graphMsg");
+  const statsEl = document.getElementById("graphStats");
+
+  hideMsg(msgEl);
+  statsEl.innerHTML = "";
+
+  setLoading(btn, true);
+  try {
+    const res  = await fetch("/api/graph");
+    const body = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      const detail = (body && (body.detail || body.error)) || res.statusText;
+      showMsg(msgEl, "Error " + res.status + ": " + detail, "error");
+      return;
+    }
+
+    const nodes = Array.isArray(body.nodes) ? body.nodes : [];
+    const links = Array.isArray(body.links) ? body.links : [];
+
+    const stats = document.createElement("div");
+    stats.className = "graph-stats";
+    stats.textContent =
+      nodes.length + " node" + (nodes.length !== 1 ? "s" : "") +
+      ", " +
+      links.length + " link" + (links.length !== 1 ? "s" : "");
+    statsEl.appendChild(stats);
+
+    if (nodes.length > 0) {
+      const det = document.createElement("details");
+      const sum = document.createElement("summary");
+      sum.textContent = "Show first " + Math.min(50, nodes.length) + " node labels";
+      det.appendChild(sum);
+
+      const ul = document.createElement("ul");
+      ul.className = "node-label-list";
+
+      nodes.slice(0, 50).forEach(function(n) {
+        const li = document.createElement("li");
+        li.textContent = n.label || n.id || n.node_id || JSON.stringify(n);
+        ul.appendChild(li);
+      });
+
+      det.appendChild(ul);
+      statsEl.appendChild(det);
+    }
+  } catch (err) {
+    showMsg(msgEl, "Network error: " + err.message, "error");
+  } finally {
+    setLoading(btn, false);
+  }
+}
+</script>
+</body>
+</html>
